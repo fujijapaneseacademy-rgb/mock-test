@@ -1,0 +1,6 @@
+{
+  "name": "Fuji Japanese Academy",
+  "description": "Master Japanese and pass the JLPT (N5-N1) and NAT-TEST (5Q-1Q) with spaced repetition vocabulary retention, authentic timed mock exams, real-time AI question breakdown research, audio flashcards, and progress tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

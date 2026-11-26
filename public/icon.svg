@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="128" fill="#FAF9F6"/>
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="#ffffff" stroke="#e7e5e4" stroke-width="8"/>
+  
+  <g transform="translate(68, 50) scale(2.35)">
+    <!-- Outer Arch Facets -->
+    <polygon points="80,34 50,34 65,60" fill="#38BDF8"/>
+    <polygon points="50,34 65,60 35,60" fill="#22D3EE"/>
+    <polygon points="35,60 65,60 50,86" fill="#0284C7"/>
+    <polygon points="35,60 50,86 20,86" fill="#0EA5E9"/>
+    <polygon points="20,86 50,86 35,112" fill="#0284C7"/>
+    <polygon points="20,86 35,112 5,112" fill="#0369A1"/>
+    
+    <polygon points="80,34 110,34 95,60" fill="#A3E635"/>
+    <polygon points="110,34 125,60 95,60" fill="#84CC16"/>
+    <polygon points="95,60 125,60 110,86" fill="#FACC15"/>
+    <polygon points="125,60 140,86 110,86" fill="#F59E0B"/>
+    <polygon points="110,86 140,86 125,112" fill="#FB923C"/>
+    <polygon points="140,86 155,112 125,112" fill="#EA580C"/>
+
+    <!-- Inner Mountain Core -->
+    <polygon points="80,72 62,103 98,103" fill="#DC2626"/>
+    <polygon points="62,103 44,134 80,134" fill="#7C3AED"/>
+    <polygon points="62,103 98,103 80,134" fill="#D946EF"/>
+    <polygon points="98,103 80,134 116,134" fill="#EF4444"/>
+  </g>
+  
+  <text x="256" y="445" font-family="'Noto Sans JP', sans-serif" font-weight="900" font-size="34" fill="#18181b" text-anchor="middle" letter-spacing="4">富士アカデミー</text>
+</svg>

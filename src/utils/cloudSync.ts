@@ -1,0 +1,83 @@
+import {
+  StudentProfile,
+  SRSCard,
+  ExamResult,
+  MistakeNotebookEntry,
+  StudyPlanItem,
+  MockExam,
+} from '../types';
+
+export interface GoogleUser {
+  sub: string;
+  email: string;
+  name: string;
+  picture?: string;
+}
+
+export interface CloudSyncPayload {
+  profile: StudentProfile;
+  cards: SRSCard[];
+  results: ExamResult[];
+  mistakes: MistakeNotebookEntry[];
+  studyPlan: StudyPlanItem[];
+  customExams: MockExam[];
+  updatedAt: string;
+}
+
+export interface CloudStatusResponse {
+  googleConfigured: boolean;
+  cloudflareConfigured: boolean;
+}
+
+export async function verifyGoogleCredential(credential: string): Promise<{
+  success: boolean;
+  user?: GoogleUser;
+  error?: string;
+}> {
+  const res = await fetch('/api/auth/google', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential }),
+  });
+  return res.json();
+}
+
+export async function getCloudStatus(): Promise<CloudStatusResponse> {
+  try {
+    const res = await fetch('/api/cloud/status');
+    if (!res.ok) return { googleConfigured: false, cloudflareConfigured: false };
+    return res.json();
+  } catch {
+    return { googleConfigured: false, cloudflareConfigured: false };
+  }
+}
+
+export async function loadFromCloudflare(userId: string): Promise<{
+  found: boolean;
+  configured: boolean;
+  data?: CloudSyncPayload;
+}> {
+  try {
+    const res = await fetch(`/api/cloud/load?userId=${encodeURIComponent(userId)}`);
+    if (!res.ok) return { found: false, configured: false };
+    return res.json();
+  } catch {
+    return { found: false, configured: false };
+  }
+}
+
+export async function saveToCloudflare(
+  userId: string,
+  payload: CloudSyncPayload
+): Promise<{ synced: boolean; configured: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/cloud/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, payload }),
+    });
+    return res.json();
+  } catch (err: any) {
+    return { synced: false, configured: false, error: err?.message || 'Network error' };
+  }
+}

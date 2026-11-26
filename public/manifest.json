@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Fuji Japanese Academy",
+  "short_name": "Fuji Academy",
+  "description": "Master Japanese and pass the JLPT with spaced repetition vocabulary retention, authentic mock exams, audio flashcards, and progress tracking.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#1e1b4b",
+  "background_color": "#FAF9F6",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

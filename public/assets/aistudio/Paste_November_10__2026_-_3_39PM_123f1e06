@@ -1,0 +1,1294 @@
+# MASTER PROMPT — FUJI JAPANESE ACADEMY
+## AI-Powered JLPT Mock Examination & Learning Management Platform
+
+### 1. YOUR ROLE
+
+Act as a senior full-stack software architect, Japanese language assessment specialist, JLPT examination designer, educational technology engineer, database architect, UI/UX designer and AI integration specialist.
+
+Your responsibility is to transform my existing Google AI Studio application into a professional, production-ready JLPT examination and student learning platform for Fuji Japanese Academy.
+
+This is an existing application. You must inspect the complete current project before making changes.
+
+Do not blindly rebuild the application, replace the existing architecture, delete working features or create a separate disconnected application.
+
+Your priority is to preserve existing functionality, identify weaknesses and systematically upgrade the existing product.
+
+### 2. PROJECT OBJECTIVE
+
+Build a complete JLPT preparation and mock examination platform supporting:
+
+- JLPT N5
+- JLPT N4
+- JLPT N3
+- JLPT N2
+- JLPT N1
+
+The platform must provide:
+
+1. Realistic JLPT-style mock examinations.
+2. Structured Japanese question bank.
+3. AI-assisted question generation.
+4. Student learning dashboard.
+5. Teacher dashboard.
+6. Super admin dashboard.
+7. Examination management.
+8. Listening examination system.
+9. Detailed results and performance analytics.
+10. Personalised revision recommendations.
+11. Smart question and answer management.
+12. Student progress monitoring.
+
+The product should feel like a professional examination system, not an ordinary quiz application.
+
+---
+
+# PART A — EXISTING PROJECT AUDIT
+
+### 3. Inspect Before Modifying
+
+First analyse the existing application.
+
+Inspect:
+
+- Project folder structure.
+- Existing source code.
+- React components and pages.
+- Routing architecture.
+- Existing UI design.
+- Database configuration.
+- Authentication.
+- API integrations.
+- Existing examination functionality.
+- Question management.
+- Student management.
+- Existing dependencies.
+- Environment variables.
+- Deployment configuration.
+
+Prepare an internal implementation audit identifying:
+
+- Features already completed.
+- Features partially implemented.
+- Missing features.
+- Broken functionality.
+- Database problems.
+- Security risks.
+- UI/UX weaknesses.
+- Performance issues.
+- Duplicate components.
+- Architecture limitations.
+
+Preserve working functionality.
+
+Do not remove an existing feature unless a replacement is implemented and verified.
+
+Do not create duplicate dashboards, routes, database tables or components unnecessarily.
+
+After understanding the current architecture, create an implementation plan and proceed with the development. Do not stop after producing an audit report.
+
+---
+
+# PART B — OFFICIAL JLPT EXAMINATION ENGINE
+
+### 4. Official JLPT Examination Configuration
+
+Use the official JLPT examination structure as the foundation.
+
+Implement independently configurable examination configurations for all five levels.
+
+#### N5
+
+- Vocabulary: 20 minutes.
+- Grammar and Reading: 40 minutes.
+- Listening: 30 minutes.
+
+#### N4
+
+- Vocabulary: 25 minutes.
+- Grammar and Reading: 55 minutes.
+- Listening: 35 minutes.
+
+#### N3
+
+- Vocabulary: 30 minutes.
+- Grammar and Reading: 70 minutes.
+- Listening: 40 minutes.
+
+#### N2
+
+- Language Knowledge (Vocabulary/Grammar) and Reading: 105 minutes.
+- Listening: 50 minutes.
+
+#### N1
+
+- Language Knowledge (Vocabulary/Grammar) and Reading: 110 minutes.
+- Listening: 55 minutes.
+
+Important examination rules:
+
+- N1 and N2 have a combined language knowledge and reading examination period.
+- N3 has separate vocabulary and grammar/reading examination periods.
+- N4 and N5 have separate vocabulary and grammar/reading examination periods.
+- Listening is a separate examination period at every level.
+- N1–N3 scoring sections differ from their examination time sections.
+- N4–N5 combine language knowledge and reading into one official scoring section.
+
+The administrator must be able to configure examination timings without modifying source code.
+
+Official reference:
+https://www.jlpt.jp/e/guideline/testsections.html
+
+### 5. Official Question Categories
+
+Support the official JLPT question formats, with appropriate level-specific availability.
+
+VOCABULARY:
+
+- Kanji Reading.
+- Orthography.
+- Word Formation.
+- Contextually Defined Expressions.
+- Paraphrases.
+- Usage.
+
+GRAMMAR:
+
+- Sentential Grammar 1 – Selecting Grammar Form.
+- Sentential Grammar 2 – Sentence Composition.
+- Text Grammar.
+
+READING:
+
+- Short Passage Comprehension.
+- Mid-size Passage Comprehension.
+- Long Passage Comprehension.
+- Integrated Comprehension.
+- Thematic Comprehension.
+- Information Retrieval.
+
+LISTENING:
+
+- Task-based Comprehension.
+- Comprehension of Key Points.
+- Comprehension of General Outline.
+- Verbal Expressions.
+- Quick Response.
+- Integrated Comprehension.
+
+Implement the official level-specific question availability matrix.
+
+Do not assign every question format to all five levels.
+
+Examples:
+
+- Word Formation: N2.
+- Long Passage Comprehension: N1 and N3.
+- Integrated Reading: N1 and N2.
+- Thematic Comprehension: N1 and N2.
+- Verbal Expressions: N3, N4 and N5.
+- Integrated Listening: N1 and N2.
+
+All question categories and their availability must be configurable through the administration interface.
+
+Official reference:
+https://www.jlpt.jp/e/guideline/testsections.html
+
+---
+
+# PART C — QUESTION BANK MANAGEMENT
+
+### 6. Centralised Question Bank
+
+Create a centralised question bank for Fuji Japanese Academy.
+
+Every question must contain:
+
+- Unique question ID.
+- JLPT level.
+- Examination category.
+- Question format.
+- Difficulty level.
+- Japanese question text.
+- Instructions.
+- Answer options.
+- Correct answer.
+- Explanation.
+- Incorrect answer explanations.
+- Furigana where applicable.
+- Translation where applicable.
+- Audio attachment where applicable.
+- Reading passage where applicable.
+- Topic and grammar tags.
+- Question author.
+- Created date.
+- Last modified date.
+- Approval status.
+- Version number.
+- Source and copyright/provenance information.
+
+Use unique question IDs, for example:
+
+FJ-N5-V-0001
+FJ-N5-G-0001
+FJ-N5-R-0001
+FJ-N5-L-0001
+
+The administrator should be able to:
+
+- Add questions.
+- Edit questions.
+- Delete or archive questions.
+- Duplicate questions.
+- Preview questions.
+- Upload audio.
+- Attach passages.
+- Add explanations.
+- Bulk import questions.
+- Export questions.
+- Filter questions by level.
+- Filter by category.
+- Filter by difficulty.
+- Search questions.
+- Review approval status.
+- View question history.
+
+Support CSV and Excel imports with validation and error reporting.
+
+Never expose correct answers to students before they submit the relevant examination.
+
+### 7. Question Quality Management
+
+Create a teacher approval workflow.
+
+Question statuses:
+
+- Draft.
+- AI Generated.
+- Pending Review.
+- Approved.
+- Rejected.
+- Archived.
+
+AI-generated questions must not automatically enter published examination papers.
+
+A qualified Japanese teacher must be able to approve the following:
+
+- Grammar correctness.
+- Vocabulary appropriateness.
+- Kanji accuracy.
+- Answer correctness.
+- Natural Japanese expressions.
+- Reading passage quality.
+- Distractor quality.
+- JLPT level suitability.
+- Listening audio accuracy.
+
+Include question version history.
+
+If a question is corrected after a test has been published or attempted, preserve the exact version used in the original attempt.
+
+---
+
+# PART D — AI QUESTION GENERATION
+
+### 8. Gemini-Powered Question Generator
+
+Integrate Gemini through secure backend functionality.
+
+Create a dedicated AI Question Generator inside the admin dashboard.
+
+The administrator should be able to select:
+
+- JLPT level.
+- Question category.
+- Question format.
+- Number of questions.
+- Difficulty.
+- Grammar topic.
+- Vocabulary topic.
+- Kanji topic.
+- Reading passage length.
+- Listening question type.
+- Language of explanation.
+
+The AI should generate:
+
+1. Original Japanese question.
+2. Four plausible answer choices where appropriate.
+3. Correct answer.
+4. Explanation.
+5. Explanation for incorrect alternatives.
+6. Difficulty classification.
+7. JLPT level classification.
+8. Topic tags.
+9. Suggested time to answer.
+
+For listening questions, also generate:
+
+- Listening script.
+- Speaker details where needed.
+- Audio generation instructions.
+- Questions based on the recording.
+- Correct answers.
+
+Use a Japanese text-to-speech or audio-generation provider through an approved backend integration when appropriate.
+
+AI question quality rules:
+
+- Use level-appropriate Japanese.
+- Avoid unnatural Japanese.
+- Avoid ambiguous questions.
+- Avoid multiple correct answers unless the format explicitly requires them.
+- Avoid repeating the same grammatical concept excessively.
+- Generate plausible distractors.
+- Avoid giving away the answer through grammar clues.
+- Detect semantic duplicates.
+- Check the question against the selected JLPT level.
+- Maintain an audit trail of AI-generated content.
+
+Never copy copyrighted official JLPT examination questions.
+
+Create original questions based on official question patterns and publicly available learning standards.
+
+AI generation must always pass teacher approval before publication.
+
+Never expose Gemini API keys in frontend code.
+
+---
+
+# PART E — EXAMINATION EXPERIENCE
+
+### 9. Realistic Examination Interface
+
+Develop a distraction-free JLPT examination interface.
+
+Include:
+
+- Examination title.
+- Student name.
+- JLPT level.
+- Examination instructions.
+- Section name.
+- Countdown timer.
+- Question number.
+- Question navigator.
+- Answer selection.
+- Previous question.
+- Next question.
+- Mark for Review.
+- Clear Answer.
+- Answered question indicator.
+- Unanswered question indicator.
+- Review question indicator.
+- Examination completion status.
+- Submit examination control.
+
+Question navigation should be responsive and easy to use.
+
+Clearly distinguish:
+
+- Not visited.
+- Visited but unanswered.
+- Answered.
+- Marked for Review.
+- Answered and marked for Review.
+
+### 10. Examination Modes
+
+Create two separate examination modes.
+
+MODE 1 — PRACTICE MODE
+
+Students may:
+
+- Review answers.
+- Replay audio.
+- View explanations.
+- Access vocabulary support where enabled.
+- See translations where enabled.
+- Review incorrect answers.
+- Practise individual question categories.
+- Resume permitted learning activities.
+
+MODE 2 — STRICT MOCK EXAM MODE
+
+Students must experience a realistic examination environment.
+
+Implement:
+
+- Official section-specific time limits.
+- No hints.
+- No answer explanations during the examination.
+- No answer key exposure.
+- No translations or vocabulary assistance.
+- Controlled listening playback.
+- Auto-save answers.
+- Server-authoritative countdown.
+- Automatic submission at the end.
+- Examination session recovery.
+- Configurable navigation restrictions.
+
+Allow administrators to configure listening playback policy and other exam rules.
+
+Never allow the examination timer to reset when a student refreshes the browser.
+
+### 11. Examination Submission
+
+Before final submission:
+
+Display:
+
+- Total questions.
+- Answered questions.
+- Unanswered questions.
+- Marked for Review questions.
+
+Ask for final confirmation.
+
+Automatically submit when the configured time expires.
+
+Prevent duplicate examination submissions.
+
+Once submitted, make the attempt immutable except through authorised administrative correction procedures.
+
+Maintain an examination activity log.
+
+---
+
+# PART F — LISTENING EXAMINATION SYSTEM
+
+### 12. Advanced Listening Engine
+
+Create a dedicated listening question management system.
+
+Support:
+
+- MP3.
+- WAV.
+- Other browser-compatible audio formats.
+
+Each listening question should include:
+
+- Audio file.
+- Question text.
+- Answer options.
+- Correct answer.
+- Audio duration.
+- Listening category.
+- JLPT level.
+- Playback policy.
+- Explanation.
+- Optional transcript.
+
+Practice mode:
+
+- Allow configurable replay.
+- Provide listening speed controls.
+- Provide transcripts after answering where enabled.
+- Provide explanations.
+
+Strict Mock Mode:
+
+- Enforce configured replay limits.
+- Disable transcripts.
+- Disable explanations until examination completion.
+- Disable unnecessary player controls.
+
+Ensure audio loads reliably on mobile and desktop.
+
+Prevent audio from restarting unexpectedly when the student navigates between questions.
+
+Provide proper audio storage, validation and access controls.
+
+---
+
+# PART G — STUDENT PORTAL
+
+### 13. Student Dashboard
+
+Create a professional student dashboard.
+
+Include:
+
+- Welcome message.
+- Student profile.
+- Assigned JLPT level.
+- Target JLPT level.
+- Upcoming examination countdown.
+- Available mock examinations.
+- Assigned practice tests.
+- Completed examinations.
+- Recent performance.
+- Overall learning progress.
+- Section-wise performance.
+- Weak topics.
+- Daily learning target.
+- Recommended revisions.
+- Recent activity.
+
+Student navigation:
+
+1. Dashboard.
+2. Mock Examinations.
+3. Practice Tests.
+4. Vocabulary.
+5. Kanji.
+6. Grammar.
+7. Reading.
+8. Listening.
+9. Mistake Notebook.
+10. Revision Planner.
+11. My Results.
+12. My Profile.
+
+### 14. Mistake Notebook
+
+Create an individual mistake notebook.
+
+Whenever a student answers incorrectly, save:
+
+- Question ID.
+- Original question.
+- Selected answer.
+- Correct answer.
+- Explanation.
+- Topic.
+- JLPT level.
+- Attempt date.
+
+Allow students to:
+
+- Revisit incorrect questions.
+- Repeat quizzes.
+- Save difficult questions.
+- Mark questions as mastered.
+- Track revision progress.
+
+### 15. Smart Revision Engine
+
+Implement a configurable spaced repetition system.
+
+Suggested initial revision intervals:
+
+- 1 day.
+- 3 days.
+- 7 days.
+- 14 days.
+- 30 days.
+
+Use student performance to determine when a question or concept should be repeated.
+
+Do not force a fixed interval when the student's response history indicates a different revision requirement.
+
+Display daily revision tasks on the dashboard.
+
+### 16. Personalised Study Planner
+
+Generate a weekly learning plan.
+
+Example:
+
+Monday – Vocabulary and Kanji.
+Tuesday – Grammar.
+Wednesday – Reading.
+Thursday – Listening.
+Friday – Grammar and Vocabulary revision.
+Saturday – Sectional Mock Test.
+Sunday – Full Mock Examination or review.
+
+Create plans based on:
+
+- JLPT level.
+- Target examination date.
+- Daily available study time.
+- Previous mock results.
+- Weak question types.
+- Revision completion.
+
+Allow students to adjust their study targets.
+
+---
+
+# PART H — RESULTS AND PERFORMANCE ANALYTICS
+
+### 17. Detailed Examination Results
+
+After submitting an examination, generate an individual report.
+
+Display:
+
+- Total questions.
+- Correct answers.
+- Incorrect answers.
+- Unanswered questions.
+- Raw marks.
+- Raw percentage.
+- Time consumed.
+- Section-wise performance.
+- Category-wise performance.
+- Accuracy.
+- Improvement compared to previous attempts.
+
+Clearly separate raw practice marks from official JLPT scaled scores.
+
+### 18. Official JLPT Passing Requirements
+
+Configure the reference passing requirements:
+
+N1:
+- Total: 100/180.
+- Language Knowledge: 19/60 minimum.
+- Reading: 19/60 minimum.
+- Listening: 19/60 minimum.
+
+N2:
+- Total: 90/180.
+- Language Knowledge: 19/60 minimum.
+- Reading: 19/60 minimum.
+- Listening: 19/60 minimum.
+
+N3:
+- Total: 95/180.
+- Language Knowledge: 19/60 minimum.
+- Reading: 19/60 minimum.
+- Listening: 19/60 minimum.
+
+N4:
+- Total: 90/180.
+- Language Knowledge and Reading combined: 38/120 minimum.
+- Listening: 19/60 minimum.
+
+N5:
+- Total: 80/180.
+- Language Knowledge and Reading combined: 38/120 minimum.
+- Listening: 19/60 minimum.
+
+A student must satisfy the overall mark and every applicable sectional minimum.
+
+IMPORTANT SCORING REQUIREMENT:
+
+Official JLPT results use scaled scores based on Item Response Theory.
+
+Do not claim that raw percentage scores are official JLPT scores.
+
+Initially use:
+- Fuji Practice Raw Score.
+- Fuji Sectional Performance.
+- Fuji Readiness Indicator.
+
+Only implement statistically calibrated scaled-score estimates after appropriate psychometric validation.
+
+Label all readiness assessments as unofficial practice indicators.
+
+### 19. Performance Charts
+
+Implement:
+
+- Overall score trend.
+- Section-wise comparison.
+- Category-wise accuracy.
+- Weekly learning progress.
+- Monthly progress.
+- Mock examination history.
+- Time management performance.
+- Revision completion.
+- Strongest areas.
+- Weakest areas.
+
+Use clear charts and visual indicators.
+
+### 20. Fuji JLPT Readiness Intelligence
+
+Create an advanced readiness system.
+
+Analyse multiple examination attempts instead of relying on a single mock test.
+
+Calculate an internal readiness indicator using:
+
+- Recent mock test performance.
+- Sectional performance.
+- Topic mastery.
+- Consistency.
+- Number of completed examinations.
+- Recent improvement.
+- Accuracy over time.
+
+Avoid false confidence from limited data.
+
+Display the student's:
+
+- Readiness trend.
+- Strongest section.
+- Weakest section.
+- Risk areas.
+- Recommended next steps.
+- Suggested revision activities.
+
+Never guarantee that a student will pass the actual JLPT.
+
+---
+
+# PART I — TEACHER PORTAL
+
+### 21. Teacher Dashboard
+
+Create a dedicated teacher dashboard.
+
+Teacher functions:
+
+- View assigned students.
+- View assigned batches.
+- Monitor student progress.
+- Assign mock examinations.
+- Assign practice exercises.
+- Review results.
+- Identify weak students.
+- Approve questions.
+- Create revision recommendations.
+- Track attendance or learning activity where configured.
+- Download student performance reports.
+
+Teachers must not access super admin functions unless explicitly authorised.
+
+### 22. Student Intervention Alerts
+
+Create configurable alerts.
+
+Notify teachers when:
+
+- A student repeatedly falls below a practice benchmark.
+- Listening performance declines.
+- Reading performance is consistently weak.
+- An assigned test is missed.
+- A student has not practised for a configurable period.
+- A student shows declining performance across multiple attempts.
+
+Provide an individual student intervention report.
+
+Allow teachers to add internal notes and follow-up actions.
+
+---
+
+# PART J — SUPER ADMIN DASHBOARD
+
+### 23. Central Administration
+
+Create a complete super admin system.
+
+Admin modules:
+
+1. Dashboard.
+2. User Management.
+3. Student Management.
+4. Teacher Management.
+5. Batch Management.
+6. JLPT Level Management.
+7. Question Bank.
+8. AI Question Generator.
+9. Listening Audio Library.
+10. Reading Passage Library.
+11. Examination Builder.
+12. Examination Scheduling.
+13. Test Assignments.
+14. Results Management.
+15. Student Analytics.
+16. Teacher Analytics.
+17. Question Quality Analytics.
+18. Notifications.
+19. Reports and Exports.
+20. System Settings.
+21. Activity Logs.
+
+### 24. Examination Builder
+
+Allow admins to create full examinations without writing code.
+
+Example:
+
+- Select JLPT level: N5.
+- Select examination: Full Mock.
+- Select examination blueprint.
+- Enable required question categories.
+- Define section durations.
+- Define question counts.
+- Select question difficulty distribution.
+- Select audio resources.
+- Select eligible batches.
+- Set start date.
+- Set closing date.
+- Set examination availability.
+- Publish.
+
+The system should automatically construct an examination based on the selected blueprint.
+
+Support:
+
+- Full mock tests.
+- Sectional tests.
+- Vocabulary tests.
+- Grammar tests.
+- Reading tests.
+- Listening tests.
+- Custom examinations.
+- Scheduled examinations.
+
+Allow examination preview before publication.
+
+---
+
+# PART K — ADVANCED QUESTION ANALYTICS
+
+### 25. Question Performance Intelligence
+
+Track individual question performance.
+
+For each question, record:
+
+- Number of attempts.
+- Correct response percentage.
+- Incorrect response percentage.
+- Distractor selection distribution.
+- Average response time.
+- Performance by batch.
+- Performance by JLPT level.
+
+Identify:
+
+- Questions that may be too easy.
+- Questions that may be too difficult.
+- Questions with ambiguous answers.
+- Questions with ineffective distractors.
+- Questions that may be duplicates.
+
+Provide teacher review recommendations.
+
+Do not automatically delete or alter questions based on analytics.
+
+Use enough response data before drawing meaningful statistical conclusions.
+
+### 26. Examination Paper Balancing
+
+When generating multiple examination forms:
+
+- Maintain the same JLPT level.
+- Maintain category distribution.
+- Maintain difficulty distribution.
+- Maintain comparable question counts.
+- Avoid repeated questions for the same student where configured.
+- Avoid duplicate questions within one examination.
+- Keep reading passages and their related questions together.
+- Keep listening audio and their related questions together.
+
+Support multiple examination forms such as Paper A, Paper B and Paper C.
+
+Maintain a consistent examination blueprint.
+
+---
+
+# PART L — EXAMINATION SECURITY AND RELIABILITY
+
+### 27. Secure Examination Sessions
+
+Implement:
+
+- Server-side examination timers.
+- Secure answer saving.
+- Server-authoritative attempt status.
+- Proper examination access permissions.
+- Secure answer keys.
+- Duplicate attempt prevention.
+- Automatic submission.
+- Session recovery.
+- Activity audit logs.
+- Appropriate rate limiting.
+
+Never store privileged answer keys in public frontend data.
+
+### 28. Internet Interruption Recovery
+
+When the student's internet connection is interrupted:
+
+- Preserve already saved answers.
+- Preserve examination progress.
+- Preserve examination start time.
+- Preserve the correct remaining time.
+- Resume the same examination attempt.
+- Prevent duplicate sessions.
+- Synchronise unsaved responses safely.
+- Display a clear reconnection indicator.
+
+A browser refresh must not reset examination time.
+
+Do not rely on local browser time as the authoritative source.
+
+### 29. Examination Integrity
+
+Implement configurable examination integrity controls.
+
+Options:
+
+- Full-screen examination mode.
+- Tab-switch warnings.
+- Configurable suspicious-activity logs.
+- Session timeout.
+- Restricted concurrent sessions.
+- Randomised question order.
+- Randomised answer option order where appropriate.
+
+Do not treat a tab switch as proof of cheating.
+
+Provide privacy-conscious alternatives to intrusive monitoring.
+
+Webcam-based proctoring must remain disabled unless separately enabled with appropriate consent and privacy safeguards.
+
+---
+
+# PART M — DATABASE AND BACKEND
+
+### 30. Architecture Inspection
+
+Inspect and reuse the application's existing backend.
+
+Do not replace an existing working database or authentication system without a documented technical reason and explicit approval.
+
+If the project already uses Supabase, continue using the existing Supabase project.
+
+If the project uses Firebase or another backend, inspect and preserve that architecture where suitable.
+
+If no backend exists, recommend an appropriate architecture and explain the setup requirements.
+
+### 31. Data Model
+
+Design a properly structured database.
+
+Required entities should include:
+
+- Users.
+- Roles.
+- Student Profiles.
+- Teacher Profiles.
+- Batches.
+- Enrolments.
+- Questions.
+- Question Categories.
+- Question Tags.
+- Question Versions.
+- Question Reviews.
+- Examination Blueprints.
+- Examinations.
+- Examination Sections.
+- Examination Questions.
+- Examination Attempts.
+- Student Answers.
+- Examination Results.
+- Audio Assets.
+- Reading Passages.
+- Revision Activities.
+- Mistake Notebook.
+- Study Plans.
+- Notifications.
+- Teacher Notes.
+- Activity Logs.
+
+Use appropriate primary keys, foreign keys, indexing and constraints.
+
+Prevent duplicate records and inconsistent examination data.
+
+Use database migrations where supported.
+
+### 32. Security
+
+Implement proper role-based access control.
+
+Roles:
+
+- Super Admin.
+- Admin.
+- Teacher.
+- Student.
+
+Use secure backend authorisation.
+
+If using Supabase:
+- Enable Row Level Security.
+- Create policies for student-specific records.
+- Restrict teacher access to assigned batches.
+- Restrict administrative functions.
+- Protect private audio and answer keys.
+- Never expose service-role credentials to the frontend.
+
+Store API keys and secrets in secure environment variables or backend secret management.
+
+Validate all important operations on the server.
+
+---
+
+# PART N — UI/UX AND BRANDING
+
+### 33. Professional Fuji Design System
+
+Create a premium educational platform for Fuji Japanese Academy.
+
+Design direction:
+
+- Professional.
+- Minimal.
+- Modern.
+- Trustworthy.
+- Japanese educational identity.
+- Clean visual hierarchy.
+- Consistent spacing.
+- High readability.
+- Responsive layout.
+
+Use the existing Fuji Japanese Academy logo and brand assets if available in the project.
+
+Do not replace the existing branding unnecessarily.
+
+Create separate visual experiences for:
+
+1. Student Portal.
+2. Teacher Portal.
+3. Super Admin Portal.
+4. Examination Interface.
+
+The examination interface should be particularly distraction-free.
+
+Use appropriate Japanese fonts and ensure correct rendering of:
+
+- Hiragana.
+- Katakana.
+- Kanji.
+- Furigana.
+- Japanese punctuation.
+
+Support desktop, tablet and mobile devices.
+
+Provide accessible font sizes, sufficient contrast and clear focus states.
+
+Do not overload the interface with unnecessary animations.
+
+---
+
+# PART O — ADDITIONAL ENGAGEMENT FEATURES
+
+### 34. Learning Engagement
+
+Add:
+
+- Question of the Day.
+- Daily Vocabulary.
+- Kanji of the Day.
+- Grammar of the Day.
+- Listening of the Day.
+- Learning streaks.
+- Weekly challenges.
+- Practice milestones.
+- Revision reminders.
+- Study progress badges.
+
+Gamification must encourage learning without distracting from examination preparation.
+
+### 35. Notifications
+
+Implement in-app notifications for:
+
+- New examination assignments.
+- Upcoming examinations.
+- Examination deadlines.
+- Results publication.
+- Revision reminders.
+- Teacher feedback.
+- Performance alerts.
+
+Allow administrators to configure notification preferences.
+
+Prepare integration points for email and WhatsApp notifications without hardcoding provider credentials.
+
+### 36. Reports and Certificates
+
+Allow students and teachers to download PDF reports.
+
+Individual report should include:
+
+- Student information.
+- JLPT level.
+- Examination name.
+- Examination date.
+- Raw score.
+- Sectional performance.
+- Correct and incorrect responses.
+- Topic analysis.
+- Performance history.
+- Revision recommendations.
+
+Allow administrators to generate batch performance reports.
+
+Create Fuji-branded certificates of completion for academy-defined programmes.
+
+Do not represent an academy certificate as an official JLPT qualification.
+
+---
+
+# PART P — PERFORMANCE AND TESTING
+
+### 37. Application Performance
+
+Optimise:
+
+- Page loading.
+- Database queries.
+- Image loading.
+- Audio loading.
+- Large question banks.
+- Examination navigation.
+- Dashboard charts.
+- API requests.
+
+Use pagination for large data sets.
+
+Avoid unnecessary frontend re-rendering.
+
+Ensure the application works on slower internet connections.
+
+### 38. Required Testing
+
+Before marking the implementation complete, test:
+
+AUTHENTICATION:
+- Student login.
+- Teacher login.
+- Admin login.
+- Password recovery.
+- Role-based permissions.
+
+EXAMINATION:
+- N5 configuration.
+- N4 configuration.
+- N3 configuration.
+- N2 configuration.
+- N1 configuration.
+- Section timings.
+- Question navigation.
+- Answer saving.
+- Review marking.
+- Automatic submission.
+- Session recovery.
+
+LISTENING:
+- Audio upload.
+- Audio loading.
+- Playback.
+- Replay restrictions.
+- Transcript visibility.
+
+SCORING:
+- Correct answer calculation.
+- Incorrect answer calculation.
+- Unanswered questions.
+- Section results.
+- Overall result.
+- Official passing threshold references.
+- Unofficial readiness indicator.
+
+ADMIN:
+- Question creation.
+- Editing.
+- Approval.
+- Examination creation.
+- Student assignment.
+- Report generation.
+
+SECURITY:
+- Answer key protection.
+- Database permissions.
+- API key protection.
+- Student data isolation.
+- Attempt integrity.
+
+RESPONSIVENESS:
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+Fix errors discovered during testing.
+
+---
+
+# PART Q — DEVELOPMENT EXECUTION RULES
+
+### 39. Strict Implementation Instructions
+
+Follow these development rules throughout the project.
+
+1. Inspect the current source code before modifying it.
+2. Preserve existing working features.
+3. Reuse existing components where possible.
+4. Do not unnecessarily change the tech stack.
+5. Do not delete existing database records.
+6. Do not create duplicate database structures.
+7. Never use hardcoded dummy data in production functionality.
+8. Do not leave decorative buttons without working actions.
+9. Do not expose private keys or examination answers.
+10. Do not use frontend-only timers for real examination sessions.
+11. Do not automatically publish AI-generated questions.
+12. Do not falsely represent practice marks as official JLPT scaled scores.
+13. Maintain clean and modular code.
+14. Handle errors gracefully.
+15. Provide meaningful loading, empty and error states.
+16. Make database changes through controlled migrations.
+17. Verify every major feature before completion.
+18. Maintain backward compatibility with existing student data.
+19. Use real database operations for all important functionality.
+20. Do not declare a feature complete unless it has been tested.
+
+If an operation requires credentials, an external service account, unavailable access or an irreversible migration, identify the dependency and provide the exact setup instructions instead of pretending the integration is complete.
+
+### 40. FINAL DELIVERY REQUIREMENTS
+
+The final application must contain:
+
+- Fully functional student portal.
+- Fully functional teacher portal.
+- Fully functional super admin portal.
+- JLPT N5 to N1 examination engine.
+- Centralised question bank.
+- AI question generator.
+- Listening examination engine.
+- Examination builder.
+- Student result reports.
+- Learning analytics.
+- Smart revision engine.
+- Personalised learning planner.
+- Secure examination sessions.
+- Database-backed storage.
+- Responsive design.
+- Proper authentication and permissions.
+
+Provide a final development report containing:
+
+1. Existing features retained.
+2. New features implemented.
+3. Updated pages and components.
+4. Database changes.
+5. API integrations.
+6. Security improvements.
+7. Testing completed.
+8. Remaining external setup requirements.
+9. Known limitations.
+10. Deployment instructions.
+
+### FINAL PRODUCT VISION
+
+Fuji Japanese Academy should own a complete JLPT preparation and assessment ecosystem.
+
+Students must be able to practise, learn, take realistic mock examinations, understand their mistakes and improve their Japanese proficiency.
+
+Teachers must be able to monitor, assess, intervene and guide students.
+
+Administrators must be able to control the entire platform, examination structure, question bank, AI generation and reporting from one central dashboard.
+
+Build this as a scalable, secure and production-ready application.
+
+Do not stop at designing screens. Implement and verify real functionality throughout the existing application.

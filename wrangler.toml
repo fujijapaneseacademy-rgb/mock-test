@@ -1,0 +1,12 @@
+name = "fuji-academy-app"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fuji-academy-db"
+database_id = "a7a55edc-635c-4c44-b3e3-27689daa9738"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "88461f11ddaf4fa68fdb1fb590dbc5df"
