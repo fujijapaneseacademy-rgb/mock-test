@@ -61,6 +61,8 @@ import { MockExamView } from './components/MockExamView';
 import { MockExamGeneratorView } from './components/MockExamGeneratorView';
 import { DiagnosticReportView } from './components/DiagnosticReportView';
 import { StudyDeckView } from './components/StudyDeckView';
+import { KanaWritingStudio } from './components/KanaWritingStudio';
+import { ExamHubExtras } from './components/ExamHubExtras';
 import { ResourceLibraryView } from './components/ResourceLibraryView';
 import { CashfreeModal } from './components/CashfreeModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -1006,6 +1008,14 @@ export default function App() {
                       })}
                   </div>
                 )}
+
+                {!showExamGenerator && (
+                  <ExamHubExtras
+                    allExamsList={allExamsList}
+                    results={results}
+                    onStartQuickBaseline={(quickEx) => handleStartExam(quickEx)}
+                  />
+                )}
               </div>
             )}
 
@@ -1057,6 +1067,9 @@ export default function App() {
                 initialKanji={studyKanjiTarget}
               />
             )}
+
+            {/* Kana Writing Studio */}
+            {currentTab === 'kana-writing' && <KanaWritingStudio />}
 
             {/* Downloadable Resource Hub */}
             {currentTab === 'resources' && (

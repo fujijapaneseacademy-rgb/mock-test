@@ -15,6 +15,7 @@ export type NavTab =
   | 'speaking-lab'
   | 'career-hub'
   | 'study'
+  | 'kana-writing'
   | 'resources'
   | 'mistakes'
   | 'planner'
@@ -197,6 +198,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 { id: 'mistakes', label: 'Mistakes', badge: mistakesCount },
                 { id: 'planner', label: 'Revision Plan' },
                 { id: 'study', label: 'Materials' },
+                { id: 'kana-writing', label: 'Kana Studio' },
                 { id: 'resources', label: 'Downloads & Papers' },
                 { id: 'billing', label: 'Trial & Access' },
               ] as Array<{ id: NavTab; label: string; badge?: number; spark?: boolean }>
@@ -320,6 +322,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               className={`cursor-pointer whitespace-nowrap px-2 ${currentTab === 'planner' ? 'text-indigo-950 font-bold' : ''}`}
             >
               Planner
+            </button>
+            <button
+              onClick={() => onSelectTab('kana-writing')}
+              className={`cursor-pointer whitespace-nowrap px-2 ${currentTab === 'kana-writing' ? 'text-indigo-950 font-bold' : ''}`}
+            >
+              Kana
             </button>
             <button
               onClick={() => onSelectTab('resources')}

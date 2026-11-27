@@ -6,6 +6,7 @@
  */
 
 export type SpeakerRole = 'narrator' | 'female' | 'male' | 'male2';
+export type JLPTSpeaker = SpeakerRole;
 
 export interface DialogueLine {
   speaker: SpeakerRole;
