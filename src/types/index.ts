@@ -82,6 +82,10 @@ export interface ExamQuestion {
   readingPassage?: string;
   listeningScript?: string;
   audioText?: string;
+  audioUrl?: string;
+  imageUrl?: string;
+  optionImages?: string[];
+  orderTiles?: string[];
   options?: string[];
   correctIndex?: number;
   modelAnswer?: string;

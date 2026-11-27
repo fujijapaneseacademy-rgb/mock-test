@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { JLPTLevel, SRSCard } from '../types';
 import { kanjiStudyList } from '../data/studyMaterialsData';
 import { jlptReadinessGuides } from '../data/jlptReadinessData';
@@ -39,6 +39,60 @@ export const StudyDeckView: React.FC<StudyDeckViewProps> = ({
   const [showFurigana, setShowFurigana] = useState<boolean>(true);
   const [currentPlayingText, setCurrentPlayingText] = useState<string | null>(null);
   const [isAudioBusy, setIsAudioBusy] = useState<boolean>(false);
+
+  // Approved Research Engine Vocabulary & Kanji additions
+  const [approvedVocab, setApprovedVocab] = useState<SRSCard[]>([]);
+  const [approvedKanji, setApprovedKanji] = useState<typeof kanjiStudyList>([]);
+
+  useEffect(() => {
+    fetch('/api/intelligence/libraries')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (Array.isArray(data.vocabulary)) {
+          const mappedVocab: SRSCard[] = data.vocabulary
+            .filter((v: any) => v.approvalStatus === 'approved')
+            .map((v: any) => ({
+              id: `res-v-${v.id}`,
+              level: v.jlptLevel || 'N5',
+              category: 'vocabulary',
+              term: v.term,
+              reading: v.reading || v.term,
+              romaji: v.romaji || '',
+              meaning: v.meaning,
+              pitchAccent: v.pitchAccent || '[0]',
+              partOfSpeech: v.partOfSpeech || 'noun',
+              exampleJp: v.exampleJp || '',
+              exampleFurigana: v.exampleJp || '',
+              exampleEn: v.exampleEn || '',
+              interval: 1,
+              repetition: 0,
+              easeFactor: 2.5,
+              dueDate: new Date().toISOString(),
+              lastReviewed: null,
+              state: 'new',
+            }));
+          setApprovedVocab(mappedVocab);
+        }
+        if (Array.isArray(data.kanji)) {
+          const mappedKanji = data.kanji
+            .filter((k: any) => k.approvalStatus === 'approved')
+            .map((k: any) => ({
+              id: `res-k-${k.id}`,
+              level: k.jlptLevel || 'N5',
+              kanji: k.kanji,
+              onyomi: k.onyomi || '',
+              kunyomi: k.kunyomi || '',
+              meaning: k.meaning,
+              strokes: k.strokes || 5,
+              radical: k.radical || '',
+              examples: k.examples || [],
+            }));
+          setApprovedKanji(mappedKanji);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const levels: JLPTLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
   const speedOptions = [
@@ -83,9 +137,11 @@ export const StudyDeckView: React.FC<StudyDeckViewProps> = ({
     handlePronounceWithController('日本語の勉強を始めましょう。富士アカデミーへようこそ。');
   };
 
-  // Filter Kanji list
+  // Filter Kanji list (static + approved research additions)
   const filteredKanji = useMemo(() => {
-    return kanjiStudyList.filter(
+    const existingSet = new Set(kanjiStudyList.map((k) => k.kanji));
+    const merged = [...kanjiStudyList, ...approvedKanji.filter((k) => !existingSet.has(k.kanji))];
+    return merged.filter(
       (k) =>
         k.level === selectedLevel &&
         (searchQuery === '' ||
@@ -94,11 +150,13 @@ export const StudyDeckView: React.FC<StudyDeckViewProps> = ({
           k.onyomi.toLowerCase().includes(searchQuery.toLowerCase()) ||
           k.kunyomi.toLowerCase().includes(searchQuery.toLowerCase()))
     );
-  }, [selectedLevel, searchQuery]);
+  }, [selectedLevel, searchQuery, approvedKanji]);
 
-  // Filter Vocabulary cards for current level
+  // Filter Vocabulary cards for current level (static + approved research additions)
   const filteredVocabCards = useMemo(() => {
-    return initialSRSCards.filter(
+    const existingSet = new Set(initialSRSCards.map((c) => c.term));
+    const merged = [...initialSRSCards, ...approvedVocab.filter((c) => !existingSet.has(c.term))];
+    return merged.filter(
       (card: SRSCard) =>
         card.level === selectedLevel &&
         (searchQuery === '' ||
@@ -109,7 +167,7 @@ export const StudyDeckView: React.FC<StudyDeckViewProps> = ({
           card.exampleJp.includes(searchQuery) ||
           card.exampleEn.toLowerCase().includes(searchQuery.toLowerCase()))
     );
-  }, [selectedLevel, searchQuery]);
+  }, [selectedLevel, searchQuery, approvedVocab]);
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-16">

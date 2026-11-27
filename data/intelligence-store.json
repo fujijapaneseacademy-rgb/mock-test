@@ -9,13 +9,13 @@
       "permissionStatus": "permitted",
       "copyrightLicense": "Public Official Reference (Pattern Analysis Only — No Verbatim Republication)",
       "allowedUsage": "pattern_analysis_and_announcements",
-      "lastCheckedAt": "2026-11-26T07:50:54.507Z",
+      "lastCheckedAt": "2026-11-27T08:03:07.254Z",
       "lastModifiedAt": "2026-11-25T13:43:56.893Z",
       "reliabilityScore": 1,
       "monitoringFrequency": "daily",
       "isActive": true,
       "createdAt": "2026-11-25T13:05:09.176Z",
-      "updatedAt": "2026-11-26T07:50:54.507Z"
+      "updatedAt": "2026-11-27T08:03:07.254Z"
     },
     {
       "id": "src-japan-foundation",
@@ -26,13 +26,13 @@
       "permissionStatus": "permitted",
       "copyrightLicense": "Public Educational Reference",
       "allowedUsage": "pattern_and_curriculum_alignment",
-      "lastCheckedAt": "2026-11-26T07:50:54.507Z",
+      "lastCheckedAt": "2026-11-27T08:03:07.254Z",
       "lastModifiedAt": "2026-11-25T13:05:09.349Z",
       "reliabilityScore": 0.98,
       "monitoringFrequency": "weekly",
       "isActive": true,
       "createdAt": "2026-11-25T13:05:09.176Z",
-      "updatedAt": "2026-11-26T07:50:54.507Z"
+      "updatedAt": "2026-11-27T08:03:07.254Z"
     },
     {
       "id": "src-edrdg-jmdict",
@@ -43,13 +43,13 @@
       "permissionStatus": "permitted",
       "copyrightLicense": "CC-BY-SA-4.0",
       "allowedUsage": "vocabulary_kanji_extraction_with_attribution",
-      "lastCheckedAt": "2026-11-26T07:50:54.507Z",
+      "lastCheckedAt": "2026-11-27T08:03:07.254Z",
       "lastModifiedAt": "2026-11-25T13:05:09.349Z",
       "reliabilityScore": 0.97,
       "monitoringFrequency": "weekly",
       "isActive": true,
       "createdAt": "2026-11-25T13:05:09.176Z",
-      "updatedAt": "2026-11-26T07:50:54.507Z"
+      "updatedAt": "2026-11-27T08:03:07.254Z"
     },
     {
       "id": "src-tatoeba",
@@ -60,13 +60,13 @@
       "permissionStatus": "permitted",
       "copyrightLicense": "CC-BY-2.0",
       "allowedUsage": "example_sentence_reference_with_attribution",
-      "lastCheckedAt": "2026-11-26T07:50:54.507Z",
+      "lastCheckedAt": "2026-11-27T08:03:07.254Z",
       "lastModifiedAt": "2026-11-25T13:05:09.349Z",
       "reliabilityScore": 0.9,
       "monitoringFrequency": "weekly",
       "isActive": true,
       "createdAt": "2026-11-25T13:05:09.176Z",
-      "updatedAt": "2026-11-26T07:50:54.507Z"
+      "updatedAt": "2026-11-27T08:03:07.254Z"
     },
     {
       "id": "src-nat-test",
@@ -77,13 +77,13 @@
       "permissionStatus": "permitted",
       "copyrightLicense": "Public Official Reference (Format Analysis Only)",
       "allowedUsage": "pattern_analysis_and_schedule_monitoring",
-      "lastCheckedAt": "2026-11-26T07:50:54.507Z",
+      "lastCheckedAt": "2026-11-27T08:03:07.254Z",
       "lastModifiedAt": null,
       "reliabilityScore": 0.96,
       "monitoringFrequency": "weekly",
       "isActive": true,
       "createdAt": "2026-11-25T13:05:09.176Z",
-      "updatedAt": "2026-11-26T07:50:54.507Z"
+      "updatedAt": "2026-11-27T08:03:07.254Z"
     }
   ],
   "source_permissions": [
@@ -150,8 +150,8 @@
   ],
   "research_jobs": [
     {
-      "id": "94d72926-2c3c-4e4a-8f33-d50a9cec832d",
-      "jobType": "manual",
+      "id": "43bfc0b5-bb93-47b2-93fd-92668115b378",
+      "jobType": "daily",
       "targetLevel": "N5",
       "status": "completed",
       "currentAgent": null,
@@ -165,9 +165,114 @@
       "questionsValidated": 0,
       "questionsRejected": 2,
       "estimatedCostUsd": 0,
+      "triggeredBy": "daily-scheduler",
+      "startedAt": "2026-11-27T08:03:07.225Z",
+      "completedAt": "2026-11-27T08:03:15.203Z",
+      "createdAt": "2026-11-27T08:03:07.225Z"
+    },
+    {
+      "id": "d2de9ebe-c15e-44cc-bb2a-58c8b766f118",
+      "jobType": "manual",
+      "targetLevel": "N4",
+      "status": "completed",
+      "currentAgent": null,
+      "retryCount": 0,
+      "maxRetries": 3,
+      "sourcesChecked": 5,
+      "documentsDiscovered": 0,
+      "documentsProcessed": 0,
+      "findingsGenerated": 1,
+      "questionsDrafted": 1,
+      "questionsValidated": 0,
+      "questionsRejected": 1,
+      "estimatedCostUsd": 0,
+      "triggeredBy": "acceptance-test-dup",
+      "startedAt": "2026-11-27T05:03:20.698Z",
+      "completedAt": "2026-11-27T05:03:26.146Z",
+      "createdAt": "2026-11-27T05:03:20.698Z"
+    },
+    {
+      "id": "7a9b300e-505c-44a5-afe9-7c2f02c31072",
+      "jobType": "manual",
+      "targetLevel": "N4",
+      "status": "completed",
+      "currentAgent": null,
+      "retryCount": 0,
+      "maxRetries": 3,
+      "sourcesChecked": 5,
+      "documentsDiscovered": 0,
+      "documentsProcessed": 0,
+      "findingsGenerated": 1,
+      "questionsDrafted": 2,
+      "questionsValidated": 2,
+      "questionsRejected": 0,
+      "estimatedCostUsd": 0,
+      "triggeredBy": "acceptance-test",
+      "startedAt": "2026-11-27T05:03:12.795Z",
+      "completedAt": "2026-11-27T05:03:20.696Z",
+      "createdAt": "2026-11-27T05:03:12.795Z"
+    },
+    {
+      "id": "f3944cc3-6b87-4e27-b579-f24b7c0ad804",
+      "jobType": "manual",
+      "targetLevel": "N4",
+      "status": "completed",
+      "currentAgent": null,
+      "retryCount": 0,
+      "maxRetries": 3,
+      "sourcesChecked": 5,
+      "documentsDiscovered": 0,
+      "documentsProcessed": 0,
+      "findingsGenerated": 1,
+      "questionsDrafted": 1,
+      "questionsValidated": 0,
+      "questionsRejected": 1,
+      "estimatedCostUsd": 0,
+      "triggeredBy": "acceptance-test-dup",
+      "startedAt": "2026-11-26T13:07:07.220Z",
+      "completedAt": "2026-11-26T13:07:12.853Z",
+      "createdAt": "2026-11-26T13:07:07.220Z"
+    },
+    {
+      "id": "2f3e4b1e-1a6c-46a4-8bbc-362ee32a4a72",
+      "jobType": "manual",
+      "targetLevel": "N4",
+      "status": "completed",
+      "currentAgent": null,
+      "retryCount": 0,
+      "maxRetries": 3,
+      "sourcesChecked": 5,
+      "documentsDiscovered": 0,
+      "documentsProcessed": 0,
+      "findingsGenerated": 1,
+      "questionsDrafted": 2,
+      "questionsValidated": 2,
+      "questionsRejected": 0,
+      "estimatedCostUsd": 0,
+      "triggeredBy": "acceptance-test",
+      "startedAt": "2026-11-26T13:06:59.597Z",
+      "completedAt": "2026-11-26T13:07:07.217Z",
+      "createdAt": "2026-11-26T13:06:59.597Z"
+    },
+    {
+      "id": "94d72926-2c3c-4e4a-8f33-d50a9cec832d",
+      "jobType": "manual",
+      "targetLevel": "N5",
+      "status": "running",
+      "currentAgent": "Agent1:Discovery",
+      "retryCount": 0,
+      "maxRetries": 3,
+      "sourcesChecked": 0,
+      "documentsDiscovered": 0,
+      "documentsProcessed": 0,
+      "findingsGenerated": 0,
+      "questionsDrafted": 0,
+      "questionsValidated": 0,
+      "questionsRejected": 0,
+      "estimatedCostUsd": 0,
       "triggeredBy": "live-agent-check",
       "startedAt": "2026-11-26T07:50:54.504Z",
-      "completedAt": "2026-11-26T07:51:02.666Z",
+      "completedAt": null,
       "createdAt": "2026-11-26T07:50:54.504Z"
     },
     {
@@ -748,14 +853,58 @@
   "extracted_content": [],
   "research_findings": [
     {
-      "id": "03752bbb-9842-4e65-84b1-a9bce4349403",
-      "jobId": "94d72926-2c3c-4e4a-8f33-d50a9cec832d",
+      "id": "bab0ac24-3f59-4cc0-ba13-fcbf78748c2d",
+      "jobId": "43bfc0b5-bb93-47b2-93fd-92668115b378",
       "jlptLevel": "N5",
       "findingType": "coverage_gap",
       "title": "N5 Pattern & Coverage Analysis",
       "summary": "Analysed 2 N5 topic areas across 5 observed documents.",
       "evidenceType": "ai_estimate",
-      "createdAt": "2026-11-26T07:51:02.661Z"
+      "createdAt": "2026-11-27T08:03:15.186Z"
+    },
+    {
+      "id": "19d55055-cc16-4693-b02c-91101fcf17ff",
+      "jobId": "d2de9ebe-c15e-44cc-bb2a-58c8b766f118",
+      "jlptLevel": "N4",
+      "findingType": "coverage_gap",
+      "title": "N4 Pattern & Coverage Analysis",
+      "summary": "Analysed 2 N4 topic areas across 5 observed documents.",
+      "evidenceType": "ai_estimate",
+      "metadata": {},
+      "createdAt": "2026-11-27T05:03:26.136Z"
+    },
+    {
+      "id": "6b6272e0-373a-458d-aeae-908931c936e9",
+      "jobId": "7a9b300e-505c-44a5-afe9-7c2f02c31072",
+      "jlptLevel": "N4",
+      "findingType": "coverage_gap",
+      "title": "N4 Pattern & Coverage Analysis",
+      "summary": "Analysed 2 N4 topic areas across 5 observed documents.",
+      "evidenceType": "ai_estimate",
+      "metadata": {},
+      "createdAt": "2026-11-27T05:03:20.691Z"
+    },
+    {
+      "id": "6ae7cf3c-a9ad-4959-bd62-f920ccbf1ab5",
+      "jobId": "f3944cc3-6b87-4e27-b579-f24b7c0ad804",
+      "jlptLevel": "N4",
+      "findingType": "coverage_gap",
+      "title": "N4 Pattern & Coverage Analysis",
+      "summary": "Analysed 2 N4 topic areas across 5 observed documents.",
+      "evidenceType": "ai_estimate",
+      "metadata": {},
+      "createdAt": "2026-11-26T13:07:12.846Z"
+    },
+    {
+      "id": "8693f888-ea30-42aa-9515-89b0fe9c1bd4",
+      "jobId": "2f3e4b1e-1a6c-46a4-8bbc-362ee32a4a72",
+      "jlptLevel": "N4",
+      "findingType": "coverage_gap",
+      "title": "N4 Pattern & Coverage Analysis",
+      "summary": "Analysed 2 N4 topic areas across 5 observed documents.",
+      "evidenceType": "ai_estimate",
+      "metadata": {},
+      "createdAt": "2026-11-26T13:07:07.204Z"
     },
     {
       "id": "7ad1f718-c70b-42a2-8204-972e7b5e286d",
@@ -1054,7 +1203,7 @@
   ],
   "jlpt_topic_intelligence": [
     {
-      "id": "189a68d9-dca4-4417-a591-3e89bd6fe0df",
+      "id": "00ccb183-b701-43da-8f7a-52d1eebc7e36",
       "track": "jlpt",
       "jlptLevel": "N5",
       "topicCategory": "vocabulary-context",
@@ -1070,10 +1219,10 @@
       ],
       "contextualNotes": "High-value vocabulary expansion target for N5.",
       "isAiEstimate": true,
-      "updatedAt": "2026-11-26T07:51:02.661Z"
+      "updatedAt": "2026-11-27T08:03:15.186Z"
     },
     {
-      "id": "77fdc75e-0421-4fdc-b4a0-8ff1f241e67a",
+      "id": "7259701b-f15f-4e5e-a13c-c928c78a7a70",
       "track": "jlpt",
       "jlptLevel": "N5",
       "topicCategory": "grammar-structure",
@@ -1089,7 +1238,7 @@
       ],
       "contextualNotes": "Identified from syllabus baseline for N5.",
       "isAiEstimate": true,
-      "updatedAt": "2026-11-26T07:51:02.661Z"
+      "updatedAt": "2026-11-27T08:03:15.186Z"
     },
     {
       "id": "4178c675-3a17-4346-9b66-6eb22dcd73cb",
@@ -1108,7 +1257,7 @@
       ],
       "contextualNotes": "High-value vocabulary expansion target for N4.",
       "isAiEstimate": false,
-      "updatedAt": "2026-11-26T04:45:03.605Z"
+      "updatedAt": "2026-11-27T05:03:26.136Z"
     },
     {
       "id": "00d11ef4-a432-417d-a6fa-4d3a92df03c8",
@@ -1127,7 +1276,7 @@
       ],
       "contextualNotes": "Identified from syllabus baseline for N4.",
       "isAiEstimate": false,
-      "updatedAt": "2026-11-26T04:45:03.605Z"
+      "updatedAt": "2026-11-27T05:03:26.136Z"
     }
   ],
   "jlpt_question_blueprints": [
@@ -1236,8 +1385,8 @@
   ],
   "question_bank": [
     {
-      "id": "FJ-N5-MWX96SXZ-130",
-      "jobId": "94d72926-2c3c-4e4a-8f33-d50a9cec832d",
+      "id": "FJ-N5-MWYP2CU4-335",
+      "jobId": "43bfc0b5-bb93-47b2-93fd-92668115b378",
       "blueprintId": "bp-n5-kanji",
       "track": "jlpt",
       "jlptLevel": "N5",
@@ -1279,7 +1428,7 @@
         }
       ],
       "generationModel": "deterministic-fallback",
-      "generatedAt": "2026-11-26T07:51:02.663Z",
+      "generatedAt": "2026-11-27T08:03:15.195Z",
       "validationStatus": "failed",
       "approvalStatus": "rejected",
       "membershipTier": "pro",
@@ -1288,12 +1437,12 @@
         "N5",
         "kanji-reading"
       ],
-      "createdAt": "2026-11-26T07:51:02.663Z",
-      "updatedAt": "2026-11-26T07:51:02.664Z"
+      "createdAt": "2026-11-27T08:03:15.195Z",
+      "updatedAt": "2026-11-27T08:03:15.197Z"
     },
     {
-      "id": "FJ-N5-MWX96SXZ-727",
-      "jobId": "94d72926-2c3c-4e4a-8f33-d50a9cec832d",
+      "id": "FJ-N5-MWYP2CU4-951",
+      "jobId": "43bfc0b5-bb93-47b2-93fd-92668115b378",
       "blueprintId": "bp-n5-kanji",
       "track": "jlpt",
       "jlptLevel": "N5",
@@ -1336,7 +1485,7 @@
         }
       ],
       "generationModel": "deterministic-fallback",
-      "generatedAt": "2026-11-26T07:51:02.663Z",
+      "generatedAt": "2026-11-27T08:03:15.195Z",
       "validationStatus": "failed",
       "approvalStatus": "rejected",
       "membershipTier": "pro",
@@ -1346,12 +1495,12 @@
         "grammar",
         "cause-reason"
       ],
-      "createdAt": "2026-11-26T07:51:02.663Z",
-      "updatedAt": "2026-11-26T07:51:02.664Z"
+      "createdAt": "2026-11-27T08:03:15.195Z",
+      "updatedAt": "2026-11-27T08:03:15.197Z"
     },
     {
-      "id": "FJ-N4-MWX2JMK6-168",
-      "jobId": "f0b70168-129b-4380-8a9c-23826b6a41de",
+      "id": "FJ-N4-MWYIN3Y4-682",
+      "jobId": "d2de9ebe-c15e-44cc-bb2a-58c8b766f118",
       "blueprintId": "bp-n4-grammar",
       "track": "jlpt",
       "jlptLevel": "N4",
@@ -1394,7 +1543,7 @@
         }
       ],
       "generationModel": "deterministic-fallback",
-      "generatedAt": "2026-11-26T04:45:03.606Z",
+      "generatedAt": "2026-11-27T05:03:26.139Z",
       "validationStatus": "failed",
       "approvalStatus": "rejected",
       "membershipTier": "pro",
@@ -1404,12 +1553,12 @@
         "grammar",
         "cause-reason"
       ],
-      "createdAt": "2026-11-26T04:45:03.606Z",
-      "updatedAt": "2026-11-26T04:45:03.608Z"
+      "createdAt": "2026-11-27T05:03:26.139Z",
+      "updatedAt": "2026-11-27T05:03:26.142Z"
     },
     {
-      "id": "FJ-N4-MWX2JI74-748",
-      "jobId": "f1a8aa9b-e3a8-42e3-ac09-903fa229333b",
+      "id": "FJ-N4-MWYIMZQS-645",
+      "jobId": "7a9b300e-505c-44a5-afe9-7c2f02c31072",
       "blueprintId": "bp-n4-grammar",
       "track": "jlpt",
       "jlptLevel": "N4",
@@ -1451,22 +1600,22 @@
         }
       ],
       "generationModel": "deterministic-fallback",
-      "generatedAt": "2026-11-26T04:44:57.952Z",
+      "generatedAt": "2026-11-27T05:03:20.692Z",
       "validationStatus": "passed",
       "approvalStatus": "approved",
       "membershipTier": "pro",
       "version": 1,
-      "publishedAt": "2026-11-26T04:45:03.613Z",
+      "publishedAt": "2026-11-27T05:03:26.149Z",
       "tags": [
         "N4",
         "kanji-reading"
       ],
-      "createdAt": "2026-11-26T04:44:57.952Z",
-      "updatedAt": "2026-11-26T04:45:03.613Z"
+      "createdAt": "2026-11-27T05:03:20.692Z",
+      "updatedAt": "2026-11-27T05:03:26.149Z"
     },
     {
-      "id": "FJ-N4-MWX2JI74-906",
-      "jobId": "f1a8aa9b-e3a8-42e3-ac09-903fa229333b",
+      "id": "FJ-N4-MWYIMZQS-430",
+      "jobId": "7a9b300e-505c-44a5-afe9-7c2f02c31072",
       "blueprintId": "bp-n4-grammar",
       "track": "jlpt",
       "jlptLevel": "N4",
@@ -1509,7 +1658,7 @@
         }
       ],
       "generationModel": "deterministic-fallback",
-      "generatedAt": "2026-11-26T04:44:57.952Z",
+      "generatedAt": "2026-11-27T05:03:20.692Z",
       "validationStatus": "passed",
       "approvalStatus": "pending_review",
       "membershipTier": "pro",
@@ -1519,14 +1668,14 @@
         "grammar",
         "cause-reason"
       ],
-      "createdAt": "2026-11-26T04:44:57.952Z",
-      "updatedAt": "2026-11-26T04:44:57.954Z"
+      "createdAt": "2026-11-27T05:03:20.692Z",
+      "updatedAt": "2026-11-27T05:03:20.693Z"
     }
   ],
   "question_versions": [
     {
-      "id": "96f1a790-1010-459c-ae05-d083c6c0f99f",
-      "questionId": "FJ-N4-MWX2JI74-748",
+      "id": "362eff00-cdb2-4934-874d-c29bf25479e0",
+      "questionId": "FJ-N4-MWYIMZQS-645",
       "versionNumber": 1,
       "snapshot": {
         "prompt": "＿＿のことばの読み方として最もよいものを、１・２・３・４から一つ選びなさい。\n毎日図書館で日本語を<u>勉強</u>しています。",
@@ -1542,13 +1691,13 @@
       },
       "changedBy": "sensei@fujiacademy.jp",
       "changeReason": "Published v1 after teacher approval",
-      "createdAt": "2026-11-26T04:45:03.613Z"
+      "createdAt": "2026-11-27T05:03:26.149Z"
     }
   ],
   "question_validations": [
     {
-      "id": "73408521-ec4f-4fff-9857-250feed2b3f6",
-      "questionId": "FJ-N5-MWX96SXZ-130",
+      "id": "fdd2592d-4016-46d2-85fb-56327135d32e",
+      "questionId": "FJ-N5-MWYP2CU4-335",
       "validatorModel": "deterministic-fallback",
       "grammarOk": true,
       "vocabOk": true,
@@ -1566,11 +1715,11 @@
       "issues": [
         "Duplicate question detected (similarity 100.0%)"
       ],
-      "createdAt": "2026-11-26T07:51:02.664Z"
+      "createdAt": "2026-11-27T08:03:15.197Z"
     },
     {
-      "id": "1a6a57ea-053a-47e9-b811-83d8518cf967",
-      "questionId": "FJ-N5-MWX96SXZ-727",
+      "id": "c30f07a6-5331-4265-9ba0-3beb0321cb3c",
+      "questionId": "FJ-N5-MWYP2CU4-951",
       "validatorModel": "deterministic-fallback",
       "grammarOk": true,
       "vocabOk": true,
@@ -1588,10 +1737,10 @@
       "issues": [
         "Duplicate question detected (similarity 100.0%)"
       ],
-      "createdAt": "2026-11-26T07:51:02.664Z"
+      "createdAt": "2026-11-27T08:03:15.197Z"
     },
     {
-      "id": "f1d0845f-b2a1-46db-9104-8477e9a3c2b2",
+      "id": "9899decb-d52d-43e8-aa29-e8f78cb54cc7",
       "questionId": "TEST-INVALID-1",
       "validatorModel": "deterministic-fallback",
       "grammarOk": true,
@@ -1612,11 +1761,11 @@
         "Duplicate options detected",
         "Missing pedagogical explanation"
       ],
-      "createdAt": "2026-11-26T04:45:03.612Z"
+      "createdAt": "2026-11-27T05:03:26.148Z"
     },
     {
-      "id": "2caf0a01-0892-4e4b-bc8f-7710cc49d919",
-      "questionId": "FJ-N4-MWX2JMK6-168",
+      "id": "ecc3ef5e-bd03-426c-a71c-13951c95a906",
+      "questionId": "FJ-N4-MWYIN3Y4-682",
       "validatorModel": "deterministic-fallback",
       "grammarOk": true,
       "vocabOk": true,
@@ -1634,11 +1783,11 @@
       "issues": [
         "Duplicate question detected (similarity 100.0%)"
       ],
-      "createdAt": "2026-11-26T04:45:03.608Z"
+      "createdAt": "2026-11-27T05:03:26.142Z"
     },
     {
-      "id": "971c9270-d41f-49fe-b658-bc38c9bba4a0",
-      "questionId": "FJ-N4-MWX2JI74-748",
+      "id": "70a0d359-0f8a-48d0-9eb5-9897096e1e96",
+      "questionId": "FJ-N4-MWYIMZQS-645",
       "validatorModel": "deterministic-fallback",
       "grammarOk": true,
       "vocabOk": true,
@@ -1654,11 +1803,11 @@
       "overallConfidence": 0.87,
       "passed": true,
       "issues": [],
-      "createdAt": "2026-11-26T04:44:57.954Z"
+      "createdAt": "2026-11-27T05:03:20.693Z"
     },
     {
-      "id": "42380757-f644-40a7-bbfd-5ed931e5cb62",
-      "questionId": "FJ-N4-MWX2JI74-906",
+      "id": "c7e770f2-b604-4e38-83b6-31ad0acdc630",
+      "questionId": "FJ-N4-MWYIMZQS-430",
       "validatorModel": "deterministic-fallback",
       "grammarOk": true,
       "vocabOk": true,
@@ -1674,29 +1823,29 @@
       "overallConfidence": 0.87,
       "passed": true,
       "issues": [],
-      "createdAt": "2026-11-26T04:44:57.954Z"
+      "createdAt": "2026-11-27T05:03:20.693Z"
     }
   ],
   "question_review_queue": [
     {
-      "id": "1a0dcb35-8273-4805-bfa5-4c549124a53e",
-      "questionId": "FJ-N4-MWX2JI74-748",
+      "id": "456f4410-3a27-468b-87d6-fb9b9fed790f",
+      "questionId": "FJ-N4-MWYIMZQS-645",
       "priority": "normal",
       "status": "completed",
       "validationWarnings": [],
       "duplicateWarnings": [],
-      "createdAt": "2026-11-26T04:44:57.957Z",
-      "updatedAt": "2026-11-26T04:45:03.613Z"
+      "createdAt": "2026-11-27T05:03:20.695Z",
+      "updatedAt": "2026-11-27T05:03:26.149Z"
     },
     {
-      "id": "1e039a4f-90e5-45a6-8dd8-1a5ca29fbaf8",
-      "questionId": "FJ-N4-MWX2JI74-906",
+      "id": "ec55c32c-4201-4a5d-bdb6-920778ec6d8d",
+      "questionId": "FJ-N4-MWYIMZQS-430",
       "priority": "normal",
       "status": "pending",
       "validationWarnings": [],
       "duplicateWarnings": [],
-      "createdAt": "2026-11-26T04:44:57.957Z",
-      "updatedAt": "2026-11-26T04:44:57.957Z"
+      "createdAt": "2026-11-27T05:03:20.695Z",
+      "updatedAt": "2026-11-27T05:03:20.695Z"
     }
   ],
   "vocabulary_library": [],
@@ -1836,26 +1985,26 @@
   "competitor_reports": [],
   "teacher_approvals": [
     {
-      "id": "0616f8d3-26de-4733-a434-455303d76a16",
-      "questionId": "FJ-N4-MWX2JI74-748",
+      "id": "bf4ec51e-3b4d-47b3-80f8-21cb9721e99c",
+      "questionId": "FJ-N4-MWYIMZQS-645",
       "teacherEmail": "sensei@fujiacademy.jp",
       "action": "approved",
       "notes": "Verified natural Japanese and N4 suitability",
-      "createdAt": "2026-11-26T04:45:03.613Z"
+      "createdAt": "2026-11-27T05:03:26.149Z"
     }
   ],
   "publishing_events": [
     {
-      "id": "066bb56c-267c-401b-a43c-75babc5241ca",
+      "id": "74f7e785-d48a-44e8-a5d9-74c858104916",
       "entityType": "question_bank",
-      "entityId": "FJ-N4-MWX2JI74-748",
+      "entityId": "FJ-N4-MWYIMZQS-645",
       "versionNumber": 1,
       "publishedBy": "sensei@fujiacademy.jp",
       "targetTiers": [
         "pro",
         "premium"
       ],
-      "publishedAt": "2026-11-26T04:45:03.613Z"
+      "publishedAt": "2026-11-27T05:03:26.149Z"
     }
   ],
   "membership_entitlements": {
@@ -1906,21 +2055,87 @@
       "weakKanjiChars": [],
       "recommendedSrsCards": [],
       "lastExamId": "exam-n4-01",
-      "updatedAt": "2026-11-26T04:45:03.616Z"
+      "updatedAt": "2026-11-27T05:03:26.153Z"
     }
   ],
   "ai_usage_logs": [],
   "research_audit_logs": [
     {
-      "id": "d9f030fb-975c-47dd-9884-7cca2397d1eb",
-      "actor": "live-agent-check",
+      "id": "11cf9a89-94fe-4d38-9cd5-aa168fe5788a",
+      "actor": "daily-scheduler",
       "role": "admin",
-      "action": "Research Job Completed (manual · N5)",
+      "action": "Research Job Completed (daily · N5)",
       "entityType": "research_job",
-      "entityId": "94d72926-2c3c-4e4a-8f33-d50a9cec832d",
+      "entityId": "43bfc0b5-bb93-47b2-93fd-92668115b378",
       "details": "Checked 5 sources, drafted 2, validated 0, rejected 2.",
       "status": "success",
-      "createdAt": "2026-11-26T07:51:02.666Z"
+      "createdAt": "2026-11-27T08:03:15.203Z"
+    },
+    {
+      "id": "f3be023b-0a51-4483-9ebf-d25542b063e6",
+      "actor": "sensei@fujiacademy.jp",
+      "role": "teacher",
+      "action": "Teacher approved",
+      "entityType": "question_bank",
+      "entityId": "FJ-N4-MWYIMZQS-645",
+      "details": "Verified natural Japanese and N4 suitability",
+      "status": "success",
+      "createdAt": "2026-11-27T05:03:26.151Z"
+    },
+    {
+      "id": "1dd34138-6e72-4b81-bd98-0f7cf6a30483",
+      "actor": "acceptance-test-dup",
+      "role": "admin",
+      "action": "Research Job Completed (manual · N4)",
+      "entityType": "research_job",
+      "entityId": "d2de9ebe-c15e-44cc-bb2a-58c8b766f118",
+      "details": "Checked 5 sources, drafted 1, validated 0, rejected 1.",
+      "status": "success",
+      "createdAt": "2026-11-27T05:03:26.146Z"
+    },
+    {
+      "id": "465b8fe9-cbb4-4793-a40f-326472113272",
+      "actor": "acceptance-test",
+      "role": "admin",
+      "action": "Research Job Completed (manual · N4)",
+      "entityType": "research_job",
+      "entityId": "7a9b300e-505c-44a5-afe9-7c2f02c31072",
+      "details": "Checked 5 sources, drafted 2, validated 2, rejected 0.",
+      "status": "success",
+      "createdAt": "2026-11-27T05:03:20.696Z"
+    },
+    {
+      "id": "0adc70f6-c65e-4a91-89f8-89ee5344f26e",
+      "actor": "sensei@fujiacademy.jp",
+      "role": "teacher",
+      "action": "Teacher approved",
+      "entityType": "question_bank",
+      "entityId": "FJ-N4-MWXKHA2Y-479",
+      "details": "Verified natural Japanese and N4 suitability",
+      "status": "success",
+      "createdAt": "2026-11-26T13:07:12.859Z"
+    },
+    {
+      "id": "2aef2c7f-ebbf-413d-99a0-8a34c1f80835",
+      "actor": "acceptance-test-dup",
+      "role": "admin",
+      "action": "Research Job Completed (manual · N4)",
+      "entityType": "research_job",
+      "entityId": "f3944cc3-6b87-4e27-b579-f24b7c0ad804",
+      "details": "Checked 5 sources, drafted 1, validated 0, rejected 1.",
+      "status": "success",
+      "createdAt": "2026-11-26T13:07:12.853Z"
+    },
+    {
+      "id": "419a9670-366d-4f0a-94c7-dab3be8bd3b8",
+      "actor": "acceptance-test",
+      "role": "admin",
+      "action": "Research Job Completed (manual · N4)",
+      "entityType": "research_job",
+      "entityId": "2f3e4b1e-1a6c-46a4-8bbc-362ee32a4a72",
+      "details": "Checked 5 sources, drafted 2, validated 2, rejected 0.",
+      "status": "success",
+      "createdAt": "2026-11-26T13:07:07.218Z"
     },
     {
       "id": "fabf5b36-1174-41b8-95ee-f6feddf42868",
@@ -2303,7 +2518,7 @@
     "monthlyEnabled": true,
     "preExamEnabled": true,
     "targetExamDate": "2026-12-06",
-    "lastDailyRunAt": null,
+    "lastDailyRunAt": "2026-11-27T08:03:07.173Z",
     "lastWeeklyRunAt": null,
     "lastMonthlyRunAt": null,
     "lastPreExamRunAt": null,

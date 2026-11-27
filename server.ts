@@ -1461,6 +1461,27 @@ app.post('/api/cloud/sync', async (req: Request, res: Response) => {
   }
 });
 
+// Safe Download Endpoint for public/downloads/ with path-traversal protection
+app.get('/api/download', (req: Request, res: Response) => {
+  const fileParam = typeof req.query.file === 'string' ? req.query.file.trim() : '';
+  if (!fileParam) {
+    return res.status(400).json({ error: 'Missing file parameter.' });
+  }
+
+  const downloadsRoot = path.resolve(__dirname, 'public', 'downloads');
+  const resolvedPath = path.resolve(downloadsRoot, fileParam);
+
+  if (!resolvedPath.startsWith(downloadsRoot + path.sep)) {
+    return res.status(403).json({ error: 'Forbidden path.' });
+  }
+
+  if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+    return res.status(404).json({ error: 'File not found.' });
+  }
+
+  return res.download(resolvedPath, path.basename(resolvedPath));
+});
+
 // Setup Vite middleware in dev or serve dist in production
 async function startServer() {
   try {

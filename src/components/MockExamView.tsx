@@ -62,6 +62,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
   // Question Research Drawer State
   const [researchTargetQuestion, setResearchTargetQuestion] = useState<ExamQuestion | null>(null);
   const [isResearchDrawerOpen, setIsResearchDrawerOpen] = useState<boolean>(false);
+  const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null);
 
   // Post-submission review mode
   const [submittedResult, setSubmittedResult] = useState<ExamResult | null>(null);
@@ -147,8 +148,8 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     setFlaggedQuestions((prev) => ({ ...prev, [questionId]: !prev[questionId] }));
   };
 
-  const handlePlayAudio = async (questionId: string, text?: string) => {
-    if (!text || isPlayingAudio) return;
+  const handlePlayAudio = async (questionId: string, text?: string, audioUrl?: string) => {
+    if ((!text && !audioUrl) || isPlayingAudio) return;
 
     const isStrictTimedMode = testMode === 'timed-exam' && submittedResult === null;
     if (isStrictTimedMode && playedListeningIds[questionId]) {
@@ -165,11 +166,24 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
 
     setIsPlayingAudio(true);
     try {
-      const dialogueLines = parseJLPTDialogueScript(text);
-      if (dialogueLines.length > 0) {
-        await playJLPTDialogue(dialogueLines, effectiveSpeed);
-      } else {
-        await playJapaneseAudio(text, effectiveSpeed);
+      if (audioUrl) {
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(audioUrl);
+          audio.playbackRate = effectiveSpeed;
+          audio.onended = () => resolve();
+          audio.onerror = () => resolve();
+          audio.play().catch(() => resolve());
+        });
+        return;
+      }
+
+      if (text) {
+        const dialogueLines = parseJLPTDialogueScript(text);
+        if (dialogueLines.length > 0) {
+          await playJLPTDialogue(dialogueLines, effectiveSpeed);
+        } else {
+          await playJapaneseAudio(text, effectiveSpeed);
+        }
       }
     } finally {
       setIsPlayingAudio(false);
@@ -666,8 +680,19 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
                   <div className="mt-2 text-lg font-bold font-mono text-stone-900 dark:text-white">
                     {sec.earned} <span className="text-xs text-stone-400 font-normal">/ {sec.total} pts</span>
                   </div>
-                  <div className="text-[11px] text-stone-500 mt-1">
-                    Req. Benchmark: ≥ {sec.minRequiredPoints} pts
+                  <div className="flex items-center justify-between text-[11px] text-stone-500 mt-1">
+                    <span>Req. Benchmark: ≥ {sec.minRequiredPoints} pts</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${
+                        sec.percentage >= 75
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : sec.percentage >= 55
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      {sec.percentage >= 75 ? 'Ready' : sec.percentage >= 55 ? 'Close' : 'Not Yet'} ({sec.percentage}%)
+                    </span>
                   </div>
                 </div>
               ))}
@@ -687,10 +712,40 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
             </div>
           )}
 
-          <div className="p-3 bg-stone-100 dark:bg-stone-900 rounded-xl text-xs text-stone-600 dark:text-stone-400 flex items-center justify-between">
+          <div className="p-3 bg-stone-100 dark:bg-stone-900 rounded-xl text-xs text-stone-600 dark:text-stone-400 flex flex-wrap items-center justify-between gap-2">
             <span>
               💡 <strong>Review Mode:</strong> You can now click <strong>"Research Question (研究)"</strong> on any item below to inspect syntax, grammar rules, and distractor traps.
             </span>
+            <button
+              onClick={() => {
+                const missedQuestions = exam.sections
+                  .flatMap((s) => s.questions)
+                  .filter((q) => q.type === 'mcq' && submittedResult.userMcqAnswers[q.id] !== q.correctIndex);
+                if (missedQuestions.length === 0) return;
+                const retestExam: MockExam = {
+                  ...exam,
+                  id: `${exam.id}-retest-${Date.now()}`,
+                  title: `${exam.title} — Missed Items Retest`,
+                  durationMinutes: Math.max(5, missedQuestions.length * 2),
+                  totalPoints: missedQuestions.reduce((sum, q) => sum + q.points, 0),
+                  passingScore: Math.ceil(missedQuestions.reduce((sum, q) => sum + q.points, 0) * 0.6),
+                  sections: [
+                    {
+                      id: 'retest-mistakes',
+                      title: 'Mistake Retest Queue',
+                      japaneseTitle: '弱点克服ドリル',
+                      description: 'Targeted 1/3/7-day retest of questions missed in your previous attempt.',
+                      maxPoints: missedQuestions.reduce((sum, q) => sum + q.points, 0),
+                      questions: missedQuestions,
+                    },
+                  ],
+                };
+                onSelectExam(retestExam);
+              }}
+              className="px-3 py-1.5 rounded-lg bg-indigo-900 hover:bg-indigo-800 text-white font-bold cursor-pointer"
+            >
+              Retest Only My Mistakes
+            </button>
           </div>
         </div>
       )}
@@ -844,7 +899,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
               )}
 
               {/* Listening Script & Audio Player */}
-              {(q.listeningScript || q.audioText) && (() => {
+              {(q.listeningScript || q.audioText || q.audioUrl) && (() => {
                 const isStrictTimedMode = testMode === 'timed-exam' && submittedResult === null;
                 const hasPlayedOnce = Boolean(playedListeningIds[q.id]);
                 const levelSpeed = JLPT_LEVEL_SPEED[exam.level] || 1.0;
@@ -882,7 +937,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
                         )}
 
                         <button
-                          onClick={() => handlePlayAudio(q.id, q.audioText || q.listeningScript)}
+                          onClick={() => handlePlayAudio(q.id, q.audioText || q.listeningScript, q.audioUrl)}
                           disabled={isPlayingAudio || (isStrictTimedMode && hasPlayedOnce)}
                           className="px-3 py-1 bg-white dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-bold text-indigo-950 dark:text-indigo-200 flex items-center space-x-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
@@ -916,10 +971,37 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
                 );
               })()}
 
+              {/* Question Scene Illustration (click to zoom) */}
+              {q.imageUrl && (
+                <div className="bg-stone-50 dark:bg-stone-900/60 p-3 rounded-xl border border-stone-200 dark:border-stone-800 inline-block">
+                  <img
+                    src={q.imageUrl}
+                    alt={`Question ${qIndex + 1} illustration`}
+                    onClick={() => setZoomImageUrl(q.imageUrl || null)}
+                    className="max-h-64 rounded-lg object-contain cursor-zoom-in hover:opacity-95 transition-opacity"
+                  />
+                  <div className="text-[11px] text-stone-500 mt-1">Click illustration to zoom</div>
+                </div>
+              )}
+
               {/* Question Prompt */}
               <div className="text-base sm:text-lg font-medium text-stone-900 dark:text-white whitespace-pre-wrap leading-relaxed font-sans">
                 {q.prompt}
               </div>
+
+              {/* Sentence Composition Tiles (_ _ ★ _) */}
+              {q.orderTiles && q.orderTiles.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-sm font-medium text-stone-900">
+                  {q.orderTiles.map((tile, tIdx) => (
+                    <span
+                      key={tIdx}
+                      className="px-3 py-1 rounded-lg bg-white border border-amber-300 shadow-2xs font-sans"
+                    >
+                      {tile}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {/* MCQ Options Grid */}
               {q.type === 'mcq' && q.options && (
@@ -957,7 +1039,16 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
                           >
                             {optIdx + 1}
                           </span>
-                          <span>{opt}</span>
+                          <span className="flex flex-col gap-2">
+                            {q.optionImages?.[optIdx] && (
+                              <img
+                                src={q.optionImages[optIdx]}
+                                alt={`Option ${optIdx + 1}`}
+                                className="max-h-28 rounded-lg object-contain bg-white p-1 border border-stone-200"
+                              />
+                            )}
+                            <span>{opt}</span>
+                          </span>
                         </div>
 
                         {/* Status Icon in Review Mode */}
@@ -1055,6 +1146,37 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
         isOpen={isResearchDrawerOpen}
         onClose={() => setIsResearchDrawerOpen(false)}
       />
+
+      {/* Zoomable Listening / Reading Illustration Lightbox */}
+      {zoomImageUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setZoomImageUrl(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-4xl w-full p-4 space-y-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-stone-700">
+                Illustration Zoom
+              </span>
+              <button
+                onClick={() => setZoomImageUrl(null)}
+                className="p-1.5 rounded-lg hover:bg-stone-100 cursor-pointer"
+                aria-label="Close zoom modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={zoomImageUrl}
+              alt="Zoomed exam illustration"
+              className="max-w-full max-h-[75vh] mx-auto object-contain rounded-lg"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

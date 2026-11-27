@@ -15,6 +15,7 @@ export type NavTab =
   | 'speaking-lab'
   | 'career-hub'
   | 'study'
+  | 'resources'
   | 'mistakes'
   | 'planner'
   | 'teacher-portal'
@@ -86,96 +87,21 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
             </button>
 
-            {/* Seamless Role Switcher Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setRoleMenuOpen(!roleMenuOpen)}
-                className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer ${
-                  userRole === 'admin'
-                    ? 'bg-rose-50 border-rose-300 text-rose-900'
-                    : userRole === 'teacher'
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                    : 'bg-indigo-50 border-indigo-300 text-indigo-900'
-                }`}
-                title="Switch between Student, Teacher, and Super Admin modes"
+            {/* Separate Portal Indicator (shown only on /admin or /teacher routes) */}
+            {userRole !== 'student' && (
+              <a
+                href="/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.history.pushState({}, '', '/');
+                  onSelectRole('student');
+                  onSelectTab('dashboard');
+                }}
+                className="px-2.5 py-1 text-xs font-bold rounded-lg border bg-stone-100 border-stone-200 text-stone-800 hover:bg-stone-200 transition-colors whitespace-nowrap"
               >
-                {userRole === 'admin' ? (
-                  <>
-                    <ShieldCheck className="w-3.5 h-3.5 text-rose-700" />
-                    <span>Admin</span>
-                  </>
-                ) : userRole === 'teacher' ? (
-                  <>
-                    <GraduationCap className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>Teacher</span>
-                  </>
-                ) : (
-                  <>
-                    <User className="w-3.5 h-3.5 text-indigo-700" />
-                    <span>Student</span>
-                  </>
-                )}
-                <ChevronDown className="w-3 h-3 opacity-60" />
-              </button>
-
-              {roleMenuOpen && (
-                <div className="absolute left-0 mt-2 w-48 bg-white border border-stone-200 rounded-xl shadow-lg p-1.5 z-50 animate-in fade-in zoom-in-95 text-xs">
-                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase text-stone-400">
-                    Switch Active Portal:
-                  </div>
-                  <button
-                    onClick={() => {
-                      onSelectRole('student');
-                      onSelectTab('dashboard');
-                      setRoleMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2 cursor-pointer ${
-                      userRole === 'student' ? 'bg-indigo-50 font-bold text-indigo-900' : 'hover:bg-stone-50 text-stone-700'
-                    }`}
-                  >
-                    <User className="w-3.5 h-3.5 text-indigo-600" />
-                    <div>
-                      <div>Student Portal</div>
-                      <div className="text-[10px] text-stone-400 font-normal">Exams & Spaced Drills</div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      onSelectRole('teacher');
-                      onSelectTab('teacher-portal');
-                      setRoleMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2 cursor-pointer ${
-                      userRole === 'teacher' ? 'bg-emerald-50 font-bold text-emerald-900' : 'hover:bg-stone-50 text-stone-700'
-                    }`}
-                  >
-                    <GraduationCap className="w-3.5 h-3.5 text-emerald-600" />
-                    <div>
-                      <div>Teacher Portal</div>
-                      <div className="text-[10px] text-stone-400 font-normal">Batches & Approvals</div>
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      onSelectRole('admin');
-                      onSelectTab('admin-portal');
-                      setRoleMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center gap-2 cursor-pointer ${
-                      userRole === 'admin' ? 'bg-rose-50 font-bold text-rose-900' : 'hover:bg-stone-50 text-stone-700'
-                    }`}
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 text-rose-600" />
-                    <div>
-                      <div>Super Admin</div>
-                      <div className="text-[10px] text-stone-400 font-normal">Question Bank & AI Gen</div>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
+                ← Student App
+              </a>
+            )}
           </div>
 
           {/* Zone 3: Currency Switcher, Level Selector, Google Sign-In & Trial Action */}
@@ -271,6 +197,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 { id: 'mistakes', label: 'Mistakes', badge: mistakesCount },
                 { id: 'planner', label: 'Revision Plan' },
                 { id: 'study', label: 'Materials' },
+                { id: 'resources', label: 'Downloads & Papers' },
                 { id: 'billing', label: 'Trial & Access' },
               ] as Array<{ id: NavTab; label: string; badge?: number; spark?: boolean }>
             ).map((item) => {
@@ -393,6 +320,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               className={`cursor-pointer whitespace-nowrap px-2 ${currentTab === 'planner' ? 'text-indigo-950 font-bold' : ''}`}
             >
               Planner
+            </button>
+            <button
+              onClick={() => onSelectTab('resources')}
+              className={`cursor-pointer whitespace-nowrap px-2 ${currentTab === 'resources' ? 'text-indigo-950 font-bold' : ''}`}
+            >
+              Downloads
             </button>
           </div>
         )}

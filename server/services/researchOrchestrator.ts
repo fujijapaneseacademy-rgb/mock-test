@@ -177,6 +177,12 @@ export function startResearchScheduler() {
     } else if (cfg.monthlyEnabled && hoursSince(cfg.lastMonthlyRunAt) >= 720) {
       intelligenceStore.updateSchedulerConfig({ lastMonthlyRunAt: new Date().toISOString() });
       await executeResearchPipeline({ jobType: 'monthly', targetLevel: 'N2', questionCount: 3, triggeredBy: 'monthly-scheduler' });
+    } else if (cfg.preExamEnabled && cfg.targetExamDate) {
+      const daysUntilExam = (new Date(cfg.targetExamDate).getTime() - now) / (1000 * 60 * 60 * 24);
+      if (daysUntilExam >= 0 && daysUntilExam <= 45 && hoursSince(cfg.lastPreExamRunAt) >= 72) {
+        intelligenceStore.updateSchedulerConfig({ lastPreExamRunAt: new Date().toISOString() });
+        await executeResearchPipeline({ jobType: 'pre_exam', targetLevel: 'N3', questionCount: 3, triggeredBy: 'pre-exam-scheduler' });
+      }
     }
   }, 60 * 60 * 1000);
 }

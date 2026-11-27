@@ -61,6 +61,7 @@ import { MockExamView } from './components/MockExamView';
 import { MockExamGeneratorView } from './components/MockExamGeneratorView';
 import { DiagnosticReportView } from './components/DiagnosticReportView';
 import { StudyDeckView } from './components/StudyDeckView';
+import { ResourceLibraryView } from './components/ResourceLibraryView';
 import { CashfreeModal } from './components/CashfreeModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { AdminPortalView } from './components/AdminPortalView';
@@ -93,8 +94,17 @@ export default function App() {
   });
   const [results, setResults] = useState<ExamResult[]>(() => loadExamResults());
 
-  // Role management (Student / Teacher / Super Admin)
-  const [userRole, setUserRole] = useState<UserRole>(() => loadUserRole());
+  // Role management: Main page (/) is strictly Student-only; Admin & Teacher live on separate /admin and /teacher routes
+  const getInitialRoleFromUrl = (): UserRole => {
+    if (typeof window === 'undefined') return 'student';
+    const path = window.location.pathname.toLowerCase();
+    const portalParam = new URLSearchParams(window.location.search).get('portal')?.toLowerCase();
+    if (path.startsWith('/admin') || portalParam === 'admin') return 'admin';
+    if (path.startsWith('/teacher') || portalParam === 'teacher') return 'teacher';
+    return 'student';
+  };
+
+  const [userRole, setUserRole] = useState<UserRole>(getInitialRoleFromUrl);
 
   // LMS Enterprise State
   const [questionBank, setQuestionBank] = useState<QuestionBankItem[]>(() =>
@@ -111,7 +121,12 @@ export default function App() {
   );
   const [customExams, setCustomExams] = useState<MockExam[]>(() => loadCustomExams());
 
-  const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
+  const [currentTab, setCurrentTab] = useState<NavTab>(() => {
+    const initialRole = getInitialRoleFromUrl();
+    if (initialRole === 'admin') return 'admin-portal';
+    if (initialRole === 'teacher') return 'teacher-portal';
+    return 'dashboard';
+  });
   const [selectedLevel, setSelectedLevel] = useState<JLPTLevel>(profile.targetLevel || 'N5');
 
   // Exam Hub Track State: 'jlpt' vs 'nat_test'
@@ -478,7 +493,40 @@ export default function App() {
           tier,
           incorrectQuestions,
         }),
-      }).catch(() => {});
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((res) => {
+          const recs = res?.progress?.recommendedSrsCards;
+          if (Array.isArray(recs) && recs.length > 0) {
+            setCards((prev) => {
+              const existingTerms = new Set(prev.map((c) => c.term));
+              const additions: SRSCard[] = recs
+                .filter((rc: any) => rc.term && !existingTerms.has(rc.term))
+                .map((rc: any, idx: number) => ({
+                  id: `srs-rec-${Date.now()}-${idx}`,
+                  level: (activeExam.level.endsWith('Q') ? 'N5' : activeExam.level) as JLPTLevel,
+                  category: rc.category === 'grammar' ? 'grammar' : 'vocabulary',
+                  term: rc.term,
+                  reading: rc.reading || rc.term,
+                  romaji: '',
+                  meaning: rc.meaning || 'Recommended from exam weakness analysis',
+                  pitchAccent: '[0]',
+                  partOfSpeech: rc.category || 'vocabulary',
+                  exampleJp: '',
+                  exampleFurigana: '',
+                  exampleEn: '',
+                  interval: 1,
+                  repetition: 0,
+                  easeFactor: 2.5,
+                  dueDate: new Date().toISOString(),
+                  lastReviewed: null,
+                  state: 'new',
+                }));
+              return additions.length > 0 ? [...additions, ...prev] : prev;
+            });
+          }
+        })
+        .catch(() => {});
     }
 
     setActiveExam(null);
@@ -1009,6 +1057,11 @@ export default function App() {
                 initialKanji={studyKanjiTarget}
               />
             )}
+
+            {/* Downloadable Resource Hub */}
+            {currentTab === 'resources' && (
+              <ResourceLibraryView selectedLevel={selectedLevel} />
+            )}
               </>
             )}
 
@@ -1066,11 +1119,11 @@ export default function App() {
             <span>JLPT & NAT-TEST Official Examination Simulator & Central Question Bank</span>
           </div>
           <div className="flex items-center gap-4 text-stone-400">
-            <span>Gemini 3.8 Flash Question Generator</span>
+            <span>Fuji AI Study Engine</span>
             <span>·</span>
             <span>SM-2 Spaced Retention</span>
             <span>·</span>
-            <span>© 2026 Fuji Academy</span>
+            <span>© 2026 Fuji Japanese Academy</span>
           </div>
         </div>
       </footer>

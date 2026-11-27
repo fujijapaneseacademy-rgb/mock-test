@@ -191,14 +191,14 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
             </div>
 
             <div className="py-2 flex items-center justify-between text-[11px] text-stone-600">
-              <span>Cloudflare Storage:</span>
+              <span>Fuji Cloud Sync:</span>
               <span className="font-semibold">
                 {!cloudflareConfigured
-                  ? 'Pending Setup'
+                  ? 'Local'
                   : syncState === 'syncing'
                   ? 'Syncing...'
                   : syncState === 'synced'
-                  ? 'Synced (Free Tier)'
+                  ? 'Synced'
                   : 'Local'}
               </span>
             </div>
