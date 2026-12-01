@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StudentProfile } from '../types';
 import { getTrialStatus } from '../utils/securityStorage';
-import { CurrencyCode, formatPlanPrice, getPlanAmount } from '../utils/currency';
+import { CurrencyCode, formatPlanPrice } from '../utils/currency';
 import { FujiLogo } from './FujiLogo';
 
 interface CashfreeModalProps {
@@ -26,7 +26,7 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
   const [upiId, setUpiId] = useState<string>('student@okhdfcbank');
   const [customLink, setCustomLink] = useState<string>(profile.customCashfreeLink || '');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [paymentSuccess, setPaymentSuccess] = useState<boolean>(false);
+  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'paid' | 'pending'>('idle');
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [orderSummary, setOrderSummary] = useState<any>(null);
 
@@ -70,20 +70,58 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
 
   const currentPlanObj = plans.find((p) => p.id === selectedPlan)!;
 
+  const verifyOrderStatus = async (orderId: string) => {
+    setIsProcessing(true);
+    setPaymentError(null);
+    try {
+      const verifyRes = await fetch('/api/cashfree/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId }),
+      });
+
+      const verifyData = await verifyRes.json();
+      if (!verifyRes.ok) {
+        throw new Error(verifyData?.error || 'Payment verification failed. Please contact support if charged.');
+      }
+
+      const statusUpper = String(verifyData?.status || '').toUpperCase();
+      if (verifyData?.verified === true || statusUpper === 'PAID') {
+        setIsProcessing(false);
+        setPaymentStatus('paid');
+        onUpdateSubscription(selectedPlan, customLink);
+        return;
+      }
+
+      if (statusUpper === 'PENDING' || statusUpper === 'ACTIVE' || statusUpper === 'CREATED') {
+        setIsProcessing(false);
+        setPaymentStatus('pending');
+        return;
+      }
+
+      throw new Error(
+        verifyData?.message || `Payment status is ${statusUpper || 'FAILED'}. Your subscription was not activated.`
+      );
+    } catch (err: any) {
+      setIsProcessing(false);
+      setPaymentStatus('idle');
+      setPaymentError(err?.message || 'Payment could not be verified. Your subscription was not activated.');
+    }
+  };
+
   const handleSimulatePayment = async () => {
     setIsProcessing(true);
     setPaymentError(null);
+    setPaymentStatus('idle');
 
     try {
-      // 1. Create order on server
+      // 1. Create order on server (authoritative price is computed server-side from planId + currency)
       const orderRes = await fetch('/api/cashfree/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           planId: selectedPlan,
-          amount: getPlanAmount(selectedPlan, currency),
           currency,
-          customerEmail: profile.email,
         }),
       });
 
@@ -93,24 +131,8 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
       }
       setOrderSummary(orderData);
 
-      // 2. Verify order status with server
-      const verifyRes = await fetch('/api/cashfree/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId: orderData.orderId,
-          paymentStatus: 'SUCCESS',
-        }),
-      });
-
-      const verifyData = await verifyRes.json();
-      if (!verifyRes.ok || (!verifyData?.verified && verifyData?.status !== 'PAID' && !verifyData?.success)) {
-        throw new Error(verifyData?.error || 'Payment verification failed. Please contact support if charged.');
-      }
-
-      setIsProcessing(false);
-      setPaymentSuccess(true);
-      onUpdateSubscription(selectedPlan, customLink);
+      // 2. Verify order status with server (never trust client-asserted success)
+      await verifyOrderStatus(orderData.orderId);
     } catch (err: any) {
       console.error('Payment processing error:', err);
       setIsProcessing(false);
@@ -191,7 +213,7 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
             </span>
           </div>
 
-          {paymentSuccess ? (
+          {paymentStatus === 'paid' ? (
             <div className="py-8 text-center space-y-4">
               <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl font-bold">
                 ✓
@@ -200,7 +222,7 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
               <p className="text-xs sm:text-sm text-stone-600 max-w-md mx-auto leading-relaxed">
                 Your Fuji Japanese Academy account has been upgraded to{' '}
                 <strong className="text-stone-900">{currentPlanObj.name}</strong>. Order ID:{' '}
-                <span className="font-mono text-stone-700">{orderSummary?.orderId || 'FUJI_PAY_SUCCESS'}</span>.
+                <span className="font-mono text-stone-700">{orderSummary?.orderId}</span>.
               </p>
               <div className="pt-2">
                 <button
@@ -208,6 +230,32 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
                   className="px-6 py-2.5 text-xs font-semibold text-white bg-indigo-900 hover:bg-indigo-800 rounded-lg cursor-pointer"
                 >
                   Continue Studying
+                </button>
+              </div>
+            </div>
+          ) : paymentStatus === 'pending' ? (
+            <div className="py-8 text-center space-y-4">
+              <div className="w-16 h-16 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto text-2xl font-bold">
+                ⏳
+              </div>
+              <h3 className="text-xl font-bold text-stone-900">Awaiting Payment Confirmation</h3>
+              <p className="text-xs sm:text-sm text-stone-600 max-w-md mx-auto leading-relaxed">
+                Order <span className="font-mono text-stone-800">{orderSummary?.orderId}</span> has been created and is currently{' '}
+                <strong>PENDING</strong> with Cashfree. Complete the payment in your gateway window, then check status below.
+              </p>
+              <div className="pt-2 flex items-center justify-center gap-3">
+                <button
+                  onClick={() => orderSummary?.orderId && verifyOrderStatus(orderSummary.orderId)}
+                  disabled={isProcessing}
+                  className="px-5 py-2.5 text-xs font-semibold text-white bg-indigo-900 hover:bg-indigo-800 rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  {isProcessing ? 'Checking...' : 'Check Payment Status'}
+                </button>
+                <button
+                  onClick={() => setPaymentStatus('idle')}
+                  className="px-4 py-2.5 text-xs font-semibold text-stone-700 bg-white border border-stone-300 rounded-lg hover:bg-stone-100 cursor-pointer"
+                >
+                  Back
                 </button>
               </div>
             </div>
@@ -357,7 +405,7 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        {!paymentSuccess && (
+        {paymentStatus === 'idle' && (
           <div className="p-5 border-t border-stone-200 bg-stone-50 flex items-center justify-between">
             <div className="text-xs text-stone-600">
               Total Due: <span className="font-bold text-stone-900 text-sm font-mono">{currentPlanObj.price}</span>

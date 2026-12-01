@@ -127,7 +127,7 @@ export interface OpenEndedCritique {
   userText: string;
   correction: string;
   feedback: string;
-  score: number;
+  score?: number;
 }
 
 export interface TargetedDrill {

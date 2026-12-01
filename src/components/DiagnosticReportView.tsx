@@ -272,7 +272,9 @@ export const DiagnosticReportView: React.FC<DiagnosticReportViewProps> = ({
                   Writing Prompt {idx + 1}
                 </h4>
                 <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
-                  Quality Score: {critique.score}/100
+                  {typeof critique.score === 'number'
+                    ? `Quality Score: ${critique.score}/100`
+                    : 'AI score unavailable'}
                 </span>
               </div>
 

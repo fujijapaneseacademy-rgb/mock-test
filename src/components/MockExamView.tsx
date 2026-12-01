@@ -306,8 +306,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
             questionPrompt: q.prompt,
             userText: openEndedAnswers[q.id] || '(No response provided)',
             correction: q.modelAnswer || '',
-            feedback: 'Ensure consistent sentence ending politeness and verify particle accuracy before topic and subject markers.',
-            score: openEndedAnswers[q.id]?.trim() ? 75 : 0,
+            feedback: 'AI feedback unavailable — compare your response against the model answer.',
           })),
           actionableSteps: [
             `Use the "Research Question" tool on each question to review grammar rules and distractors.`,
@@ -343,12 +342,9 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
               const critique = aiDiagnostic.openEndedCritique.find(
                 (c: any) => c.questionPrompt === q.prompt
               );
-              const userWritten = (openEndedAnswers[q.id] || '').trim();
               const pctScore =
                 typeof critique?.score === 'number'
                   ? Math.max(0, Math.min(100, critique.score))
-                  : userWritten.length > 5
-                  ? 75
                   : 0;
               sEarned += Math.round((pctScore / 100) * q.points);
             }

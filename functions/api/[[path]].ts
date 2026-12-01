@@ -7,15 +7,24 @@
  * - POST /api/auth/google
  * - GET  /api/auth/me
  * - POST /api/auth/logout
+ * - POST /api/verify-turnstile
  * - POST /api/tts
+ * - POST /api/cashfree/create-order (authenticated)
+ * - POST /api/cashfree/verify (authenticated)
+ * - POST /api/cashfree/webhook (HMAC-SHA256 verified)
+ * - POST /api/ai/* (7 Gemini AI endpoints, rate-limited)
+ * - GET/POST/PATCH /api/intelligence/* (role-protected mutations + KV/D1 state)
  */
 
 import {
-  Env,
+  buildCorsHeaders,
   checkRateLimit,
+  Env,
   getClientIp,
   handleCorsPreflight,
   jsonResponse,
+  readJsonBodyWithLimit,
+  verifyTurnstileToken,
 } from '../_lib/security';
 import {
   createSessionCookieHeader,
@@ -24,6 +33,30 @@ import {
   requireAuth,
 } from '../_lib/auth';
 import { loadUserProgress, saveUserProgress, upsertGoogleUser } from '../_lib/db';
+import {
+  handleCashfreeCreateOrder,
+  handleCashfreeVerify,
+  handleCashfreeWebhook,
+} from '../_lib/cashfree';
+import { handleAiRoute } from '../_lib/ai';
+import { handleIntelligenceRoute } from '../_lib/intelligence';
+
+const TTS_VOICE_MAP: Record<string, string> = {
+  narrator: 'ja-JP-Chirp3-HD-Leda',
+  female: 'ja-JP-Chirp3-HD-Aoede',
+  male: 'ja-JP-Chirp3-HD-Charon',
+  male2: 'ja-JP-Chirp3-HD-Fenrir',
+};
+
+function decodeBase64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(base64);
+  const buffer = new ArrayBuffer(binary.length);
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
 
 export const onRequest = async (context: {
   request: Request;
@@ -40,10 +73,16 @@ export const onRequest = async (context: {
   const route = url.pathname.replace(/^\/api/, '');
 
   if (route === '/health' && request.method === 'GET') {
+    const cfAppId = (env.CASHFREE_APP_ID || env.VITE_CASHFREE_APP_ID)?.trim();
     return jsonResponse(request, env, {
       status: 'ok',
       app: 'Fuji Japanese Academy API (Cloudflare Pages)',
       googleConfigured: Boolean((env.GOOGLE_CLIENT_ID || env.VITE_GOOGLE_CLIENT_ID)?.trim()),
+      geminiConfigured: Boolean(env.GEMINI_API_KEY?.trim()),
+      ttsConfigured: Boolean(env.GOOGLE_TTS_API_KEY?.trim()),
+      turnstileConfigured: Boolean(env.TURNSTILE_SECRET_KEY?.trim()),
+      cashfreeConfigured: Boolean(cfAppId && env.CASHFREE_SECRET_KEY?.trim()),
+      cashfreeMode: env.CASHFREE_ENV?.trim() || 'sandbox',
       d1Configured: Boolean(env.DB),
       kvConfigured: Boolean(env.KV),
     });
@@ -73,14 +112,12 @@ export const onRequest = async (context: {
       return jsonResponse(request, env, { success: false, error: 'Too many login attempts.' }, 429);
     }
 
-    let body: { credential?: string } = {};
-    try {
-      body = (await request.json()) as { credential?: string };
-    } catch {
-      return jsonResponse(request, env, { success: false, error: 'Invalid JSON body.' }, 400);
+    const parsedBody = await readJsonBodyWithLimit<{ credential?: string }>(request, 65_536);
+    if (!parsedBody.ok) {
+      return jsonResponse(request, env, { success: false, error: parsedBody.error }, parsedBody.status);
     }
 
-    const credential = body.credential;
+    const credential = parsedBody.data.credential;
     if (!credential) {
       return jsonResponse(request, env, { success: false, error: 'Missing Google credential token.' }, 400);
     }
@@ -202,14 +239,17 @@ export const onRequest = async (context: {
       return jsonResponse(request, env, { synced: false, configured: false });
     }
 
-    let body: { payload?: unknown } = {};
-    try {
-      body = (await request.json()) as { payload?: unknown };
-    } catch {
-      return jsonResponse(request, env, { synced: false, configured: true, error: 'Invalid JSON body.' }, 400);
+    const parsedBody = await readJsonBodyWithLimit<{ payload?: unknown }>(request, 1_048_576);
+    if (!parsedBody.ok) {
+      return jsonResponse(
+        request,
+        env,
+        { synced: false, configured: true, error: parsedBody.error },
+        parsedBody.status
+      );
     }
 
-    if (!body.payload) {
+    if (!parsedBody.data.payload) {
       return jsonResponse(
         request,
         env,
@@ -219,7 +259,7 @@ export const onRequest = async (context: {
     }
 
     try {
-      const serialized = JSON.stringify(body.payload);
+      const serialized = JSON.stringify(parsedBody.data.payload);
       const { d1Synced, kvSynced } = await saveUserProgress(
         env.DB,
         env.KV,
@@ -238,122 +278,132 @@ export const onRequest = async (context: {
     }
   }
 
-  if (route === '/tts' && request.method === 'POST') {
+  // Turnstile verification (fails closed with 503 in production when TURNSTILE_SECRET_KEY is unset)
+  if (route === '/verify-turnstile' && request.method === 'POST') {
+    const parsedBody = await readJsonBodyWithLimit<{ token?: string }>(request, 16_384);
+    if (!parsedBody.ok) {
+      return jsonResponse(request, env, { success: false, error: parsedBody.error }, parsedBody.status);
+    }
+
+    const result = await verifyTurnstileToken(
+      parsedBody.data.token,
+      getClientIp(request),
+      env,
+      request
+    );
+
+    if (!result.success) {
+      return jsonResponse(
+        request,
+        env,
+        { success: false, error: result.error || 'Turnstile verification failed.' },
+        result.status || 400
+      );
+    }
+
     return jsonResponse(request, env, {
-      fallback: true,
-      message: 'Using browser speech synthesis.',
+      success: true,
+      ...(result.devBypass
+        ? { devBypass: true, message: 'TURNSTILE_SECRET_KEY not set; local dev bypass active.' }
+        : {}),
     });
   }
 
-  // Edge read endpoints for Autonomous JLPT Research & Intelligence Engine (backed by Workers KV snapshot)
-  if (route.startsWith('/intelligence/') && request.method === 'GET') {
-    let state: Record<string, any> = {};
-    if (env.KV) {
-      try {
-        const raw = await env.KV.get('fuji_intelligence_state_v1');
-        if (raw) state = JSON.parse(raw);
-      } catch {
-        // fallback to empty state
-      }
-    }
-
-    const qb = Array.isArray(state.question_bank) ? state.question_bank : [];
-    const docs = Array.isArray(state.research_documents) ? state.research_documents : [];
-    const jobs = Array.isArray(state.research_jobs) ? state.research_jobs : [];
-    const sources = Array.isArray(state.research_sources) ? state.research_sources : [];
-    const findings = Array.isArray(state.research_findings) ? state.research_findings : [];
-
-    if (route === '/intelligence/overview') {
-      return jsonResponse(request, env, {
-        supabaseConfigured: false,
-        cloudflareD1Configured: Boolean(env.DB),
-        cloudflareKvConfigured: Boolean(env.KV),
-        activeStorageBackend: env.DB && env.KV ? 'cloudflare-d1+kv' : env.KV ? 'cloudflare-kv' : 'none',
-        scheduler: state.scheduler_config || { paused: false },
-        kpis: {
-          sourcesMonitored: sources.filter((x: any) => x.isActive).length,
-          documentsDiscovered: docs.length,
-          documentsProcessed: docs.filter((d: any) => d.processingStatus === 'processed').length,
-          researchFindings: findings.length,
-          questionsDrafted: qb.length,
-          questionsValidated: qb.filter((q: any) => q.validationStatus === 'passed').length,
-          questionsApproved: qb.filter((q: any) => q.approvalStatus === 'approved').length,
-          questionsRejected: qb.filter((q: any) => q.approvalStatus === 'rejected').length,
-          pendingTeacherReviews: qb.filter((q: any) => q.approvalStatus === 'pending_review' || q.approvalStatus === 'ai_generated').length,
-          publishedVersions: Array.isArray(state.publishing_events) ? state.publishing_events.length : 0,
+  // Google Cloud Text-to-Speech Chirp 3 HD REST API
+  if (route === '/tts' && request.method === 'POST') {
+    const apiKey = env.GOOGLE_TTS_API_KEY?.trim();
+    if (!apiKey) {
+      return jsonResponse(
+        request,
+        env,
+        {
+          fallback: true,
+          error: 'GOOGLE_TTS_API_KEY is not configured on the server.',
         },
-        recentJobs: jobs.slice(0, 20),
-        recentFindings: findings.slice(0, 30),
-        topicIntelligence: Array.isArray(state.jlpt_topic_intelligence) ? state.jlpt_topic_intelligence.slice(0, 40) : [],
-        blueprints: Array.isArray(state.jlpt_question_blueprints) ? state.jlpt_question_blueprints : [],
+        503
+      );
+    }
+
+    const parsedBody = await readJsonBodyWithLimit<{
+      text?: string;
+      speed?: number;
+      speaker?: string;
+    }>(request, 32_768);
+    if (!parsedBody.ok) {
+      return jsonResponse(request, env, { error: parsedBody.error }, parsedBody.status);
+    }
+
+    const { text, speed = 1.0, speaker = 'narrator' } = parsedBody.data;
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      return jsonResponse(request, env, { error: 'Text is required for TTS synthesis.' }, 400);
+    }
+
+    const voiceName = TTS_VOICE_MAP[speaker] || TTS_VOICE_MAP.narrator;
+    const clampedSpeed = Math.min(2.0, Math.max(0.5, Number(speed) || 1.0));
+    const cleanText = text.trim();
+
+    try {
+      const ttsResponse = await fetch(
+        `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input: { text: cleanText },
+            voice: {
+              languageCode: 'ja-JP',
+              name: voiceName,
+            },
+            audioConfig: {
+              audioEncoding: 'MP3',
+              speakingRate: clampedSpeed,
+            },
+          }),
+          signal: AbortSignal.timeout(15_000),
+        }
+      );
+
+      if (!ttsResponse.ok) {
+        return jsonResponse(request, env, { error: 'Google Cloud TTS synthesis failed.' }, 502);
+      }
+
+      const data = (await ttsResponse.json()) as { audioContent?: string };
+      if (!data.audioContent) {
+        return jsonResponse(request, env, { error: 'No audioContent returned from Google Cloud TTS.' }, 502);
+      }
+
+      const audioBytes = decodeBase64ToBytes(data.audioContent);
+      return new Response(audioBytes, {
+        status: 200,
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': 'public, max-age=86400',
+          ...buildCorsHeaders(request, env),
+        },
       });
-    }
-
-    if (route === '/intelligence/libraries') {
-      return jsonResponse(request, env, {
-        vocabulary: state.vocabulary_library || [],
-        grammar: state.grammar_library || [],
-        kanji: state.kanji_library || [],
-        reading: state.reading_library || [],
-        listening: state.listening_library || [],
-      });
-    }
-
-    if (route === '/intelligence/student/entitled-questions') {
-      const tier = url.searchParams.get('tier') || 'free';
-      const questions =
-        tier === 'free'
-          ? []
-          : qb.filter(
-              (q: any) =>
-                q.approvalStatus === 'approved' && (tier === 'premium' || q.membershipTier !== 'premium')
-            );
-      return jsonResponse(request, env, { tier, questions, freeTemplates: state.exam_templates || [] });
-    }
-
-    if (route === '/intelligence/review-queue') {
-      return jsonResponse(request, env, {
-        pendingQuestions: qb.filter((q: any) => q.approvalStatus === 'pending_review' || q.approvalStatus === 'ai_generated'),
-        queue: state.question_review_queue || [],
-        validations: state.question_validations || [],
-        approvals: (state.teacher_approvals || []).slice(0, 50),
-      });
-    }
-
-    if (route === '/intelligence/sources') {
-      return jsonResponse(request, env, { sources, permissions: state.source_permissions || [] });
-    }
-
-    if (route === '/intelligence/documents') {
-      return jsonResponse(request, env, { documents: docs, versions: state.research_document_versions || [], extractedContent: [] });
-    }
-
-    if (route === '/intelligence/question-bank/all') {
-      return jsonResponse(request, env, {
-        questions: qb,
-        validations: state.question_validations || [],
-        publishingEvents: state.publishing_events || [],
-        versions: state.question_versions || [],
-      });
-    }
-
-    if (route === '/intelligence/competitors') {
-      return jsonResponse(request, env, {
-        profiles: state.competitor_profiles || [],
-        observations: state.competitor_observations || [],
-        reports: state.competitor_reports || [],
-      });
-    }
-
-    if (route === '/intelligence/usage-and-logs') {
-      return jsonResponse(request, env, {
-        monthlySpend: { totalCostUsd: 0, totalCalls: 0, totalInputTokens: 0, totalOutputTokens: 0 },
-        monthlyBudgetUsd: state.scheduler_config?.monthlyBudgetUsd ?? 25,
-        aiUsageLogs: (state.ai_usage_logs || []).slice(0, 100),
-        auditLogs: (state.research_audit_logs || []).slice(0, 100),
-      });
+    } catch {
+      return jsonResponse(request, env, { error: 'Internal TTS error.' }, 502);
     }
   }
+
+  // Cashfree payment endpoints
+  if (route === '/cashfree/create-order' && request.method === 'POST') {
+    return handleCashfreeCreateOrder(request, env);
+  }
+  if (route === '/cashfree/verify' && request.method === 'POST') {
+    return handleCashfreeVerify(request, env);
+  }
+  if (route === '/cashfree/webhook' && request.method === 'POST') {
+    return handleCashfreeWebhook(request, env);
+  }
+
+  // AI endpoints
+  const aiResponse = await handleAiRoute(request, env, route);
+  if (aiResponse) return aiResponse;
+
+  // Intelligence Engine endpoints
+  const intelligenceResponse = await handleIntelligenceRoute(request, env, route);
+  if (intelligenceResponse) return intelligenceResponse;
 
   return jsonResponse(request, env, { error: `Unknown API route: ${route}` }, 404);
 };
