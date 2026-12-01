@@ -56,8 +56,8 @@ export function sanitizeRubyHtml(input: string | null | undefined): string {
 
   // Fallback for non-DOM environments
   const withoutDangerous = input
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+    .replace(/<(script|style|iframe|object|embed|svg|math)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|svg|math)\b[^>]*\/?>/gi, '');
 
   return withoutDangerous.replace(/<\/?([a-zA-Z0-9-]+)(?:\s[^>]*)?>/g, (match, rawTag) => {
     const tag = String(rawTag).toLowerCase();

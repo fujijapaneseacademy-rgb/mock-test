@@ -222,9 +222,20 @@ export default function App() {
     });
     getAuthMe().then((me) => {
       if (me.authenticated && me.user) {
+        const verifiedUser = me.user;
         const verifiedRole: UserRole =
-          me.user.role === 'admin' || me.user.role === 'teacher' ? me.user.role : 'student';
+          verifiedUser.role === 'admin' || verifiedUser.role === 'teacher'
+            ? verifiedUser.role
+            : 'student';
         setUserRole(verifiedRole);
+        setProfile((prev) => ({
+          ...prev,
+          name: verifiedUser.name || prev.name,
+          email: verifiedUser.email || prev.email,
+          avatarUrl: verifiedUser.avatarUrl || prev.avatarUrl,
+          googleSub: verifiedUser.userId,
+          authProvider: 'google',
+        }));
         if (verifiedRole === 'admin') setCurrentTab('admin-portal');
         else if (verifiedRole === 'teacher') setCurrentTab('teacher-portal');
       } else {

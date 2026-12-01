@@ -81,7 +81,7 @@ export async function logoutSession(): Promise<void> {
 
 export async function getCloudStatus(): Promise<CloudStatusResponse> {
   try {
-    const res = await fetch('/api/cloud/status');
+    const res = await fetch('/api/cloud/status', { credentials: 'same-origin' });
     if (!res.ok) return { googleConfigured: false, cloudflareConfigured: false };
     return res.json();
   } catch {
@@ -95,7 +95,9 @@ export async function loadFromCloudflare(userId: string): Promise<{
   data?: CloudSyncPayload;
 }> {
   try {
-    const res = await fetch(`/api/cloud/load?userId=${encodeURIComponent(userId)}`);
+    const res = await fetch(`/api/cloud/load?userId=${encodeURIComponent(userId)}`, {
+      credentials: 'same-origin',
+    });
     if (!res.ok) return { found: false, configured: false };
     return res.json();
   } catch {
@@ -110,6 +112,7 @@ export async function saveToCloudflare(
   try {
     const res = await fetch('/api/cloud/sync', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId, payload }),
     });

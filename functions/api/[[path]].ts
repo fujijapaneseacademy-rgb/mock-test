@@ -96,6 +96,7 @@ export const onRequest = async (context: {
       const payload = (await verifyRes.json()) as {
         sub?: string;
         email?: string;
+        email_verified?: boolean | string;
         name?: string;
         picture?: string;
         aud?: string;
@@ -108,6 +109,10 @@ export const onRequest = async (context: {
 
       if (!payload.sub || !payload.email) {
         return jsonResponse(request, env, { success: false, error: 'Incomplete Google user profile.' }, 400);
+      }
+
+      if (payload.email_verified !== true && payload.email_verified !== 'true') {
+        return jsonResponse(request, env, { success: false, error: 'Google email is not verified.' }, 401);
       }
 
       const dbUser = await upsertGoogleUser(env.DB, {
@@ -130,7 +135,14 @@ export const onRequest = async (context: {
         request.url
       );
 
-      const extraHeaders: Record<string, string> = cookieHeader ? { 'Set-Cookie': cookieHeader } : {};
+      if (!cookieHeader) {
+        return jsonResponse(
+          request,
+          env,
+          { success: false, error: 'Server session secret is not configured.' },
+          500
+        );
+      }
 
       return jsonResponse(
         request,
@@ -146,7 +158,7 @@ export const onRequest = async (context: {
           },
         },
         200,
-        extraHeaders
+        { 'Set-Cookie': cookieHeader }
       );
     } catch {
       return jsonResponse(

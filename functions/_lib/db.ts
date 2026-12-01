@@ -39,24 +39,35 @@ export async function upsertGoogleUser(
     return fallbackUser;
   }
 
-  try {
-    const existing = await db
-      .prepare('SELECT id, role FROM users WHERE google_sub = ? OR email = ? LIMIT 1')
-      .bind(input.googleSub, input.email)
-      .first<{ id?: string; role?: string }>();
+  const existing = await db
+    .prepare('SELECT id, role FROM users WHERE google_sub = ? OR email = ? LIMIT 1')
+    .bind(input.googleSub, input.email)
+    .first<{ id?: string; role?: string }>();
 
-    const userId = existing?.id || input.googleSub;
-    const role = normalizeRole(existing?.role);
+  const userId = existing?.id || input.googleSub;
+  const role = normalizeRole(existing?.role);
 
+  if (existing?.id) {
+    await db
+      .prepare(
+        `UPDATE users
+         SET google_sub = ?, email = ?, name = ?, avatar_url = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(
+        input.googleSub,
+        input.email,
+        input.name,
+        input.avatarUrl || '',
+        nowIso,
+        userId
+      )
+      .run();
+  } else {
     await db
       .prepare(
         `INSERT INTO users (id, google_sub, email, name, avatar_url, role, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(google_sub) DO UPDATE SET
-           email = excluded.email,
-           name = excluded.name,
-           avatar_url = excluded.avatar_url,
-           updated_at = excluded.updated_at`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         userId,
@@ -69,18 +80,16 @@ export async function upsertGoogleUser(
         nowIso
       )
       .run();
-
-    return {
-      id: userId,
-      googleSub: input.googleSub,
-      email: input.email,
-      name: input.name,
-      avatarUrl: input.avatarUrl || '',
-      role,
-    };
-  } catch {
-    return fallbackUser;
   }
+
+  return {
+    id: userId,
+    googleSub: input.googleSub,
+    email: input.email,
+    name: input.name,
+    avatarUrl: input.avatarUrl || '',
+    role,
+  };
 }
 
 export async function loadUserProgress(
