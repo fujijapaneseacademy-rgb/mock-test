@@ -185,6 +185,20 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
     setAnimatedStrokeIndex(-1);
   };
 
+  // Auto-animate the expected stroke in motion when the user draws a stroke wrong
+  const triggerWrongStrokeMotion = (strokeIdx: number) => {
+    if (animationTimerRef.current) {
+      clearInterval(animationTimerRef.current);
+      animationTimerRef.current = null;
+    }
+    setIsAnimating(true);
+    setAnimatedStrokeIndex(strokeIdx);
+    setTimeout(() => {
+      setIsAnimating(false);
+      setAnimatedStrokeIndex(-1);
+    }, 1150);
+  };
+
   // Start animated stroke order playback
   const handlePlayStrokeAnimation = () => {
     if (isAnimating) {
@@ -382,10 +396,11 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
       playSound('wrong');
       setStrokeMistakesCount((c) => c + 1);
       setFeedback({
-        text: `Direction reversed! In Japanese calligraphy, draw ${expectedStroke.directionHint.toLowerCase()}.`,
+        text: `Direction reversed! Watch Stroke #${currentStrokeIndex + 1} in motion: ${expectedStroke.directionHint}`,
         type: 'warning',
         timestamp: Date.now(),
       });
+      triggerWrongStrokeMotion(currentStrokeIndex);
       return;
     }
 
@@ -409,12 +424,13 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
       playSound('wrong');
       setStrokeMistakesCount((c) => c + 1);
       setFeedback({
-        text: `Stroke Order Alert! You drew Stroke #${outOfOrderIndex + 1}. Expected: Stroke #${
+        text: `Stroke Order Alert! You drew Stroke #${outOfOrderIndex + 1}. Watch Stroke #${
           currentStrokeIndex + 1
-        } (${expectedStroke.name}).`,
+        } (${expectedStroke.name}) in motion!`,
         type: 'error',
         timestamp: Date.now(),
       });
+      triggerWrongStrokeMotion(currentStrokeIndex);
       return;
     }
 
@@ -453,10 +469,11 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
       playSound('wrong');
       setStrokeMistakesCount((c) => c + 1);
       setFeedback({
-        text: `Try again! Stroke #${currentStrokeIndex + 1}: ${expectedStroke.directionHint}`,
+        text: `Try again! Watch Stroke #${currentStrokeIndex + 1} in motion: ${expectedStroke.directionHint}`,
         type: 'warning',
         timestamp: Date.now(),
       });
+      triggerWrongStrokeMotion(currentStrokeIndex);
     }
   };
 
@@ -784,7 +801,7 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
                         strokeWidth="10"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        className={isLatest ? 'animate-pulse' : ''}
+                        className={isLatest ? 'fuji-stroke-animate' : ''}
                       />
                     );
                   })}

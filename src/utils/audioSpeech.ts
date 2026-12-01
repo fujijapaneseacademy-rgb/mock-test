@@ -124,26 +124,59 @@ async function fetchTTSBlobUrl(
 
 function playWithSpeechSynthesis(text: string, speed: number): Promise<boolean> {
   return new Promise((resolve) => {
-    if (!synth || typeof window === 'undefined') {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       resolve(false);
       return;
     }
 
-    synth.cancel();
+    const speech = window.speechSynthesis;
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(safetyTimer);
+      resolve(ok);
+    };
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'ja-JP';
-    utterance.rate = speed;
-    utterance.pitch = 1.0;
+    const safetyTimer = setTimeout(() => finish(false), 6000);
 
-    if (japaneseVoice) {
-      utterance.voice = japaneseVoice;
+    const startSpeak = () => {
+      try {
+        const voices = speech.getVoices();
+        const jaVoice =
+          japaneseVoice ||
+          voices.find(
+            (v) =>
+              v.lang === 'ja-JP' &&
+              (v.name.includes('Google') ||
+                v.name.includes('Natural') ||
+                v.name.includes('Kyoko') ||
+                v.name.includes('Otoya'))
+          ) ||
+          voices.find((v) => v.lang.startsWith('ja')) ||
+          null;
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ja-JP';
+        utterance.rate = speed;
+        utterance.pitch = 1.0;
+        if (jaVoice) {
+          utterance.voice = jaVoice;
+        }
+        utterance.onend = () => finish(true);
+        utterance.onerror = () => finish(false);
+        speech.speak(utterance);
+      } catch {
+        finish(false);
+      }
+    };
+
+    if (speech.speaking || speech.pending) {
+      speech.cancel();
+      setTimeout(startSpeak, 50);
+    } else {
+      startSpeak();
     }
-
-    utterance.onend = () => resolve(true);
-    utterance.onerror = () => resolve(false);
-
-    synth.speak(utterance);
   });
 }
 

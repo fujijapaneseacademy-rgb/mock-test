@@ -217,6 +217,167 @@ export const KanaWritingStudio: React.FC = () => {
   const [activeStrokeIdx, setActiveStrokeIdx] = useState<number>(-1);
   const [isAnimating, setIsAnimating] = useState(false);
 
+  // Guided Big Canvas state (wrong-stroke motion correction)
+  const bigCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bigDrawingRef = useRef(false);
+  const bigStrokePointsRef = useRef<Array<{ x: number; y: number }>>([]);
+  const [confirmedStrokes, setConfirmedStrokes] = useState<Array<Array<{ x: number; y: number }>>>([]);
+  const [expectedStrokeIdx, setExpectedStrokeIdx] = useState<number>(0);
+  const [motionHintStrokeIdx, setMotionHintStrokeIdx] = useState<number>(-1);
+  const [writingFeedback, setWritingFeedback] = useState<{
+    type: 'info' | 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const strokeEndpoints = useMemo(() => {
+    if (typeof document === 'undefined' || svgPaths.length === 0) return [];
+    return svgPaths.map((d) => {
+      try {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', d);
+        const len = p.getTotalLength();
+        const start = p.getPointAtLength(0);
+        const end = p.getPointAtLength(len);
+        return { d, startX: start.x, startY: start.y, endX: end.x, endY: end.y };
+      } catch {
+        return { d, startX: 54.5, startY: 54.5, endX: 54.5, endY: 54.5 };
+      }
+    });
+  }, [svgPaths]);
+
+  const redrawBigCanvas = (strokes: Array<Array<{ x: number; y: number }>>) => {
+    const canvas = bigCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1B2A4A';
+    ctx.lineWidth = 10;
+    for (const stroke of strokes) {
+      if (stroke.length < 2) continue;
+      ctx.beginPath();
+      ctx.moveTo(stroke[0].x, stroke[0].y);
+      for (let i = 1; i < stroke.length; i++) {
+        ctx.lineTo(stroke[i].x, stroke[i].y);
+      }
+      ctx.stroke();
+    }
+  };
+
+  useEffect(() => {
+    setConfirmedStrokes([]);
+    setExpectedStrokeIdx(0);
+    setMotionHintStrokeIdx(-1);
+    setWritingFeedback(null);
+    redrawBigCanvas([]);
+  }, [current?.char, clearSignal]);
+
+  const getBigPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = bigCanvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
+  const handleBigPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const canvas = bigCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const pos = getBigPos(e);
+    bigDrawingRef.current = true;
+    bigStrokePointsRef.current = [pos];
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1B2A4A';
+    ctx.lineWidth = e.pointerType === 'pen' && e.pressure > 0 ? Math.max(6, e.pressure * 14) : 10;
+  };
+
+  const handleBigPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!bigDrawingRef.current) return;
+    const canvas = bigCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const pos = getBigPos(e);
+    bigStrokePointsRef.current.push(pos);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+  };
+
+  const handleBigPointerUp = () => {
+    if (!bigDrawingRef.current) return;
+    bigDrawingRef.current = false;
+    const pts = bigStrokePointsRef.current;
+    const canvas = bigCanvasRef.current;
+    if (!canvas || pts.length < 3) {
+      redrawBigCanvas(confirmedStrokes);
+      return;
+    }
+
+    if (strokeEndpoints.length === 0 || expectedStrokeIdx >= strokeEndpoints.length) {
+      const next = [...confirmedStrokes, pts];
+      setConfirmedStrokes(next);
+      redrawBigCanvas(next);
+      return;
+    }
+
+    // Normalize user stroke (0..380) -> KanjiVG viewBox (0..109)
+    const scale = 109 / canvas.width;
+    const uStart = { x: pts[0].x * scale, y: pts[0].y * scale };
+    const uEnd = { x: pts[pts.length - 1].x * scale, y: pts[pts.length - 1].y * scale };
+    const exp = strokeEndpoints[expectedStrokeIdx];
+
+    const startDist = Math.hypot(uStart.x - exp.startX, uStart.y - exp.startY);
+    const uVec = { x: uEnd.x - uStart.x, y: uEnd.y - uStart.y };
+    const eVec = { x: exp.endX - exp.startX, y: exp.endY - exp.startY };
+    const uMag = Math.hypot(uVec.x, uVec.y) || 1;
+    const eMag = Math.hypot(eVec.x, eVec.y) || 1;
+    const cosSim = (uVec.x * eVec.x + uVec.y * eVec.y) / (uMag * eMag);
+
+    if (startDist > 34 || cosSim < -0.2) {
+      // Wrong stroke! Undo and show animated motion of the right stroke
+      redrawBigCanvas(confirmedStrokes);
+      setWritingFeedback({
+        type: 'error',
+        text: `Stroke ${expectedStrokeIdx + 1} starts at ①${expectedStrokeIdx > 0 ? ` (circle ${expectedStrokeIdx + 1})` : ''} — watch the motion!`,
+      });
+      setMotionHintStrokeIdx(expectedStrokeIdx);
+      setActiveStrokeIdx(expectedStrokeIdx);
+      setTimeout(() => {
+        setMotionHintStrokeIdx(-1);
+        setActiveStrokeIdx(-1);
+      }, 1250);
+      return;
+    }
+
+    const nextStrokes = [...confirmedStrokes, pts];
+    const nextIdx = expectedStrokeIdx + 1;
+    setConfirmedStrokes(nextStrokes);
+    setExpectedStrokeIdx(nextIdx);
+    redrawBigCanvas(nextStrokes);
+
+    if (nextIdx >= strokeEndpoints.length) {
+      setWritingFeedback({
+        type: 'success',
+        text: `素晴らしい！ Character 「${current?.char}」 completed with correct stroke order!`,
+      });
+      void playJapaneseAudio(current.char, 0.85, voice);
+    } else {
+      setWritingFeedback({
+        type: 'info',
+        text: `✓ Stroke ${nextIdx} correct! Now draw Stroke ${nextIdx + 1}.`,
+      });
+    }
+  };
+
   // Tricky pairs & Mora / IME state
   const [trickyIdx, setTrickyIdx] = useState(0);
   const [trickyFeedback, setTrickyFeedback] = useState<string | null>(null);
@@ -398,137 +559,265 @@ export const KanaWritingStudio: React.FC = () => {
         </div>
       </div>
 
-      {/* MODE 1: 3-BOX WRITING STUDIO + MARUGOTO AUDIO */}
+      {/* MODE 1: BIG SIDE-BY-SIDE WRITING STUDIO + EXAMPLES + 3-BOX PRACTICE */}
       {studioMode === 'write' && current && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Left: Character & Stroke Order + Marugoto Vocabulary */}
-          <div className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="text-[11px] font-bold uppercase text-stone-400">Active Character</div>
-                <div className="flex items-baseline gap-3 mt-1">
-                  <span className="text-5xl font-serif font-bold text-stone-900" lang="ja">{current.char}</span>
-                  <span className="text-xl font-mono font-bold text-indigo-800">{current.romaji}</span>
-                </div>
-                <p className="text-xs text-stone-600 mt-2">{current.pronunciationTip}</p>
+        <div className="space-y-5">
+          {/* Top Row: Big Character Card + Example Words (Matching Reference Layout) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="bg-white rounded-2xl border border-stone-200/80 p-6 flex flex-col items-center justify-center text-center space-y-2 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-stone-400">
+                Character
               </div>
-              <button
-                onClick={() => void playJapaneseAudio(current.char, 0.85, voice)}
-                className="p-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 cursor-pointer"
-                title="Play native pronunciation"
-              >
-                <Volume2 className="w-5 h-5" />
-              </button>
+              <div className="text-7xl sm:text-8xl font-serif font-bold text-stone-900 leading-none py-2" lang="ja">
+                {current.char}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xl font-mono font-bold text-indigo-900">{current.romaji}</span>
+                <button
+                  onClick={() => void playJapaneseAudio(current.char, 0.85, voice)}
+                  className="p-2 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 cursor-pointer"
+                  title="Play native pronunciation"
+                >
+                  <Volume2 className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-sm text-stone-600 max-w-sm pt-1">{current.pronunciationTip}</p>
             </div>
 
-            {/* KanjiVG Animated Stroke Preview */}
-            <div className="p-4 rounded-xl bg-[#FAF9F6] border border-stone-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-stone-700">
-                  Stroke Order ({svgPaths.length || current.strokeCount} strokes)
-                </span>
-                <div className="flex items-center gap-1.5">
+            <div className="bg-white rounded-2xl border border-stone-200/80 p-6 space-y-3 shadow-2xs">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-stone-400">
+                Examples (Tap to Listen)
+              </div>
+              <div className="space-y-2.5">
+                {current.examples.map((ex) => (
                   <button
-                    onClick={handlePlayStrokeAnimation}
-                    disabled={isAnimating || svgPaths.length === 0}
-                    className="px-2.5 py-1 rounded-lg bg-[#1B2A4A] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                    key={ex.jp}
+                    onClick={() => void playJapaneseAudio(ex.jp, 0.88, voice)}
+                    className="w-full p-3 rounded-xl bg-stone-50/80 hover:bg-indigo-50/60 border border-stone-200/80 hover:border-indigo-300 flex items-center justify-between text-left cursor-pointer transition-colors"
                   >
-                    <Play className="w-3 h-3" /> Play
+                    <div>
+                      <div className="text-base font-bold text-stone-900" lang="ja">{ex.jp}</div>
+                      <div className="text-xs text-stone-500">
+                        <span className="font-mono text-indigo-700 font-semibold">{ex.romaji}</span> · {ex.en}
+                      </div>
+                    </div>
+                    <Volume2 className="w-4 h-4 text-indigo-600 shrink-0" />
                   </button>
-                  <button
-                    onClick={() => setActiveStrokeIdx(-1)}
-                    className="p-1 rounded-lg border border-stone-200 bg-white text-stone-600 cursor-pointer"
-                    title="Reset stroke view"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Main Big Writing Practice Card (Side-by-Side Big Guide & Big Canvas) */}
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6 space-y-4 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-widest text-stone-400">
+                  Writing Practice · 書き方練習
                 </div>
+                <h3 className="text-base font-bold text-stone-900 mt-0.5">
+                  Trace with Guided Stroke Motion ({svgPaths.length || current.strokeCount} strokes)
+                </h3>
               </div>
 
-              <div className="w-36 h-36 mx-auto bg-white rounded-xl border border-stone-200 relative flex items-center justify-center">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={handlePlayStrokeAnimation}
+                  disabled={isAnimating || svgPaths.length === 0}
+                  className="px-3.5 py-2 rounded-xl bg-[#1B2A4A] hover:bg-indigo-950 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <Play className="w-3.5 h-3.5" /> Play Stroke Motion
+                </button>
+                <button
+                  onClick={() => {
+                    setConfirmedStrokes([]);
+                    setExpectedStrokeIdx(0);
+                    setMotionHintStrokeIdx(-1);
+                    setWritingFeedback(null);
+                    redrawBigCanvas([]);
+                  }}
+                  className="px-3 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Clear Canvas
+                </button>
+              </div>
+            </div>
+
+            {writingFeedback && (
+              <div
+                className={`px-4 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between ${
+                  writingFeedback.type === 'error'
+                    ? 'bg-rose-50 border-rose-200 text-rose-900'
+                    : writingFeedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+                }`}
+              >
+                <span>{writingFeedback.text}</span>
+                <span className="font-mono text-[11px]">
+                  {expectedStrokeIdx}/{strokeEndpoints.length || current.strokeCount}
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+              {/* Left Big Box: Numbered Stroke Order & Motion Guide */}
+              <div className="w-full max-w-[380px] mx-auto aspect-square bg-[#FAF9F6] rounded-2xl border-2 border-stone-200 relative flex items-center justify-center overflow-hidden">
                 {svgPaths.length > 0 ? (
-                  <svg viewBox="0 0 109 109" className="w-32 h-32">
-                    <line x1="54.5" y1="0" x2="54.5" y2="109" stroke="#e7e5e4" strokeDasharray="3,3" />
-                    <line x1="0" y1="54.5" x2="109" y2="54.5" stroke="#e7e5e4" strokeDasharray="3,3" />
-                    {svgPaths.map((d, idx) => (
-                      <path
-                        key={idx}
-                        d={d}
-                        fill="none"
-                        stroke={
-                          activeStrokeIdx === -1
-                            ? '#1B2A4A'
-                            : idx < activeStrokeIdx
-                            ? '#57534e'
-                            : idx === activeStrokeIdx
-                            ? '#C83E37'
-                            : '#e7e5e4'
-                        }
-                        strokeWidth={idx === activeStrokeIdx ? 4.5 : 3.5}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    ))}
+                  <svg viewBox="0 0 109 109" className="w-full h-full p-2">
+                    {/* Cross & Diagonal Guidelines */}
+                    <line x1="54.5" y1="0" x2="54.5" y2="109" stroke="#e7e5e4" strokeDasharray="3,3" strokeWidth="0.8" />
+                    <line x1="0" y1="54.5" x2="109" y2="54.5" stroke="#e7e5e4" strokeDasharray="3,3" strokeWidth="0.8" />
+                    <line x1="0" y1="0" x2="109" y2="109" stroke="#f0efed" strokeDasharray="3,3" strokeWidth="0.6" />
+                    <line x1="109" y1="0" x2="0" y2="109" stroke="#f0efed" strokeDasharray="3,3" strokeWidth="0.6" />
+
+                    {strokeEndpoints.map((st, idx) => {
+                      const isActive = idx === activeStrokeIdx;
+                      return (
+                        <g key={idx}>
+                          <path
+                            d={st.d}
+                            fill="none"
+                            stroke={
+                              activeStrokeIdx === -1
+                                ? '#1c1917'
+                                : idx < activeStrokeIdx
+                                ? '#57534e'
+                                : isActive
+                                ? '#C83E37'
+                                : '#d6d3d1'
+                            }
+                            strokeWidth={isActive ? 5 : 4}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className={isActive ? 'fuji-stroke-animate' : ''}
+                          />
+                          {/* Numbered Start Circle (1, 2, 3...) */}
+                          <circle
+                            cx={st.startX}
+                            cy={st.startY}
+                            r="5.2"
+                            fill={isActive ? '#C83E37' : '#1c1917'}
+                          />
+                          <text
+                            x={st.startX}
+                            y={st.startY + 0.5}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            fill="#ffffff"
+                            fontSize="6"
+                            fontWeight="bold"
+                            fontFamily="monospace"
+                          >
+                            {idx + 1}
+                          </text>
+                        </g>
+                      );
+                    })}
                   </svg>
                 ) : (
-                  <span className="text-7xl font-serif text-stone-900" lang="ja">{current.char}</span>
+                  <span className="text-9xl font-serif text-stone-900" lang="ja">{current.char}</span>
                 )}
               </div>
 
-              {svgPaths.length > 0 ? (
-                <div className="flex flex-wrap justify-center gap-1">
+              {/* Right Big Box: Interactive Guided Writing Canvas */}
+              <div className="w-full max-w-[380px] mx-auto aspect-square bg-white rounded-2xl border-2 border-stone-300 relative overflow-hidden select-none shadow-inner">
+                {/* Cross & Diagonal Guidelines */}
+                <svg viewBox="0 0 109 109" className="pointer-events-none absolute inset-0 w-full h-full">
+                  <line x1="54.5" y1="0" x2="54.5" y2="109" stroke="#e7e5e4" strokeDasharray="3,3" strokeWidth="0.8" />
+                  <line x1="0" y1="54.5" x2="109" y2="54.5" stroke="#e7e5e4" strokeDasharray="3,3" strokeWidth="0.8" />
+                  <line x1="0" y1="0" x2="109" y2="109" stroke="#f0efed" strokeDasharray="3,3" strokeWidth="0.6" />
+                  <line x1="109" y1="0" x2="0" y2="109" stroke="#f0efed" strokeDasharray="3,3" strokeWidth="0.6" />
+                </svg>
+
+                {/* Faint Ghost Character */}
+                <div
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-[13rem] sm:text-[15rem] text-stone-900 leading-none"
+                  style={{ opacity: 0.14 }}
+                  lang="ja"
+                >
+                  {current.char}
+                </div>
+
+                {/* Wrong-Stroke Auto-Motion Correction Overlay */}
+                {motionHintStrokeIdx >= 0 && strokeEndpoints[motionHintStrokeIdx] && (
+                  <svg viewBox="0 0 109 109" className="pointer-events-none absolute inset-0 w-full h-full z-20 p-2">
+                    <path
+                      d={strokeEndpoints[motionHintStrokeIdx].d}
+                      fill="none"
+                      stroke="#dc2626"
+                      strokeWidth="5.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="fuji-stroke-animate"
+                    />
+                    <circle
+                      cx={strokeEndpoints[motionHintStrokeIdx].startX}
+                      cy={strokeEndpoints[motionHintStrokeIdx].startY}
+                      r="5.5"
+                      fill="#dc2626"
+                    />
+                    <text
+                      x={strokeEndpoints[motionHintStrokeIdx].startX}
+                      y={strokeEndpoints[motionHintStrokeIdx].startY + 0.5}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fill="#fff"
+                      fontSize="6"
+                      fontWeight="bold"
+                    >
+                      {motionHintStrokeIdx + 1}
+                    </text>
+                  </svg>
+                )}
+
+                <canvas
+                  ref={bigCanvasRef}
+                  width={380}
+                  height={380}
+                  onPointerDown={handleBigPointerDown}
+                  onPointerMove={handleBigPointerMove}
+                  onPointerUp={handleBigPointerUp}
+                  onPointerCancel={handleBigPointerUp}
+                  style={{ touchAction: 'none' }}
+                  className="relative z-10 w-full h-full cursor-crosshair"
+                />
+              </div>
+            </div>
+
+            {svgPaths.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-stone-500 mr-1">Stroke Step:</span>
                   {svgPaths.map((_, idx) => (
                     <button
                       key={idx}
                       onClick={() => setActiveStrokeIdx(idx)}
-                      className={`w-6 h-6 rounded-md text-[11px] font-mono font-bold cursor-pointer ${
+                      className={`w-7 h-7 rounded-lg text-xs font-mono font-bold cursor-pointer ${
                         activeStrokeIdx === idx
                           ? 'bg-[#C83E37] text-white'
-                          : 'bg-white border border-stone-200 text-stone-700'
+                          : idx < expectedStrokeIdx
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                       }`}
                     >
                       {idx + 1}
                     </button>
                   ))}
                 </div>
-              ) : (
-                <p className="text-[10px] text-center text-stone-400">
-                  Run <code className="font-mono">npm run sync:kanjivg</code> to load vector stroke animations offline.
-                </p>
-              )}
-              <p className="text-[10px] text-center text-stone-400">
-                Stroke order data: KanjiVG © Ulrich Apel, CC BY-SA 3.0
-              </p>
-            </div>
-
-            {/* Marugoto-Style Vocabulary Words */}
-            <div className="space-y-2">
-              <div className="text-[11px] font-bold uppercase text-stone-400">Marugoto-Style Vocabulary (Tap to Listen)</div>
-              {current.examples.map((ex) => (
-                <button
-                  key={ex.jp}
-                  onClick={() => void playJapaneseAudio(ex.jp, 0.88, voice)}
-                  className="w-full p-2.5 rounded-xl border border-stone-200 hover:border-indigo-400 hover:bg-indigo-50/40 flex items-center justify-between text-left cursor-pointer transition-colors"
-                >
-                  <div>
-                    <div className="text-sm font-bold text-stone-900" lang="ja">{ex.jp}</div>
-                    <div className="text-[11px] text-stone-500">
-                      <span className="font-mono text-indigo-700">{ex.romaji}</span> · {ex.en}
-                    </div>
-                  </div>
-                  <Volume2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                </button>
-              ))}
-            </div>
+                <span className="text-[11px] text-stone-400">
+                  Stroke order data: KanjiVG © Ulrich Apel, CC BY-SA 3.0
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Right: 3-Box Progressive Tracing Canvas + Row Matrix */}
-          <div className="lg:col-span-2 space-y-5">
-            <div className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
+          {/* 3-Box Progressive Tracing + Row Matrix */}
+          <div className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-stone-900">
-                    {wordWritingMode ? `Word Writing Practice: ${activeWord}` : 'Write the character 3 times'}
+                    {wordWritingMode ? `Word Writing Practice: ${activeWord}` : 'Extra 3-Box Repetition Practice'}
                   </h3>
                   <p className="text-xs text-stone-500">
                     Box 1 (Full guide) → Box 2 (Faint guide) → Box 3 (Memory check)
@@ -622,7 +911,6 @@ export const KanaWritingStudio: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
       )}
 
       {/* MODE 2: TRICKY LOOKALIKE PAIRS DRILL */}

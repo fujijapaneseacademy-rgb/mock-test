@@ -56,3 +56,18 @@
 .fuji-prism-bar {
   background: linear-gradient(90deg, #0ea5e9, #10b981, #facc15, #f97316, #dc2626, #9333ea);
 }
+
+@keyframes fujiStrokeDraw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.fuji-stroke-animate {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: fujiStrokeDraw 0.85s ease-out forwards;
+}

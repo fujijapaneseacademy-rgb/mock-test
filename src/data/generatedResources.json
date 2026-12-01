@@ -1,5 +1,32 @@
 {
-  "generatedAt": "2026-11-27T10:59:46.597Z",
-  "totalFiles": 0,
-  "resources": []
+  "generatedAt": "2026-11-28T03:26:13.165Z",
+  "totalFiles": 2,
+  "resources": [
+    {
+      "id": "res_TjUvSGlyYWdhbmEt",
+      "title": "Hiragana Memory Hint Worksheet Booklet A",
+      "fileName": "Hiragana-Memory-Hint-Worksheet-Booklet-A.pdf",
+      "level": "N5",
+      "category": "exam-paper",
+      "fileType": "pdf",
+      "url": "/downloads/N5/Hiragana-Memory-Hint-Worksheet-Booklet-A.pdf",
+      "relativePath": "N5/Hiragana-Memory-Hint-Worksheet-Booklet-A.pdf",
+      "sizeBytes": 5624450,
+      "sizeLabel": "5.36 MB",
+      "stem": "hiragana-memory-hint-worksheet-booklet-a"
+    },
+    {
+      "id": "res_TjUvSGlyYWdhbmEt",
+      "title": "Hiragana Memory Hint Worksheet Booklet B",
+      "fileName": "Hiragana-Memory-Hint-Worksheet-Booklet-B.pdf",
+      "level": "N5",
+      "category": "exam-paper",
+      "fileType": "pdf",
+      "url": "/downloads/N5/Hiragana-Memory-Hint-Worksheet-Booklet-B.pdf",
+      "relativePath": "N5/Hiragana-Memory-Hint-Worksheet-Booklet-B.pdf",
+      "sizeBytes": 2705085,
+      "sizeLabel": "2.58 MB",
+      "stem": "hiragana-memory-hint-worksheet-booklet-b"
+    }
+  ]
 }

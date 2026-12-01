@@ -129,9 +129,6 @@ const CURATED_OFFICIAL_PACKS: CuratedResourceCard[] = [
   },
 ];
 
-const GOOGLE_DRIVE_ARCHIVE_URL =
-  'https://drive.google.com/drive/folders/1tBVRcFdhmR_iar07czvBebmX-19rKIn0';
-
 interface ResourceLibraryViewProps {
   selectedLevel: JLPTLevel;
 }
@@ -340,12 +337,11 @@ export const ResourceLibraryView: React.FC<ResourceLibraryViewProps> = ({ select
     win.document.close();
   };
 
-  const getDownloadHref = (item: IndexedResourceItem) =>
-    `/api/download?file=${encodeURIComponent(item.relativePath)}`;
+  const getDownloadHref = (item: IndexedResourceItem) => item.url;
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Header & Google Drive Sync Banner */}
+      {/* Header */}
       <div className="bg-white rounded-3xl border border-stone-200 p-6 shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -360,17 +356,6 @@ export const ResourceLibraryView: React.FC<ResourceLibraryViewProps> = ({ select
               Organized strictly by JLPT level (N5–N1) with inline PDF previews, native speed-adjustable MP3 listening tracks, zoomable Mondai picture sheets, and print-ready Fuji exam papers.
             </p>
           </div>
-
-          <a
-            href={GOOGLE_DRIVE_ARCHIVE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-950 to-stone-900 hover:from-indigo-900 hover:to-stone-800 text-white text-xs sm:text-sm font-bold shadow-sm transition-all shrink-0"
-          >
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            <span>Open Academy Google Drive Archive</span>
-            <ExternalLink className="w-4 h-4 opacity-80" />
-          </a>
         </div>
 
         {/* Level Filter Tabs + Search */}

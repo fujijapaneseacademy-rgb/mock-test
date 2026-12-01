@@ -90,9 +90,12 @@ export const SRSFlashcardView: React.FC<SRSFlashcardViewProps> = ({
       }
 
       // Default: Native Web Speech API with ja-JP voice
-      await playJapaneseAudio(text, audioSpeed);
-      setIsPlayingAudio(false);
-      setActiveAudioTarget(null);
+      try {
+        await playJapaneseAudio(text, audioSpeed);
+      } finally {
+        setIsPlayingAudio(false);
+        setActiveAudioTarget(null);
+      }
     },
     [audioSpeed, currentCard?.audioUrl, isPlayingAudio]
   );
