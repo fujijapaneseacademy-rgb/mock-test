@@ -18,6 +18,9 @@ export interface KVNamespaceLike {
 export interface Env {
   DB?: D1DatabaseLike;
   KV?: KVNamespaceLike;
+  ASSETS?: {
+    fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  };
   VITE_GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_ID?: string;
   SESSION_SECRET?: string;

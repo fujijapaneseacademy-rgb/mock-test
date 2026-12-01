@@ -60,6 +60,18 @@ let ttsUnavailable = false;
 let activeAudioElement: HTMLAudioElement | null = null;
 let activePlaybackToken = 0;
 
+// Pre-probe /api/health so user-gesture speechSynthesis runs synchronously when server TTS is disabled
+if (typeof window !== 'undefined') {
+  fetch('/api/health')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data: { ttsConfigured?: boolean } | null) => {
+      if (data && data.ttsConfigured === false) {
+        ttsUnavailable = true;
+      }
+    })
+    .catch(() => {});
+}
+
 // Shared singleton AudioContext to prevent resource leaks & handle Safari webkitAudioContext
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -227,6 +239,11 @@ export async function playJapaneseAudio(
 
   const cleanText = text.trim();
   if (!cleanText) return false;
+
+  // If server TTS is known unavailable, invoke Web Speech synchronously to preserve user-gesture activation
+  if (ttsUnavailable) {
+    return playWithSpeechSynthesis(cleanText, speed);
+  }
 
   const blobUrl = await fetchTTSBlobUrl(cleanText, speed, speaker);
   if (token !== activePlaybackToken) return false;

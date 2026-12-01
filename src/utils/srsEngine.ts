@@ -20,7 +20,7 @@ export function calculateSM2(card: SRSCard, grade: SRSGrade): {
   // 5: Easy (Perfect instant recall)
 
   if (grade < 3) {
-    // Failed recall: reset repetitions to 0, schedule immediate review
+    // Failed recall (lapse): reset repetitions & interval, preserve easeFactor
     repetition = 0;
     interval = 1;
   } else {
@@ -33,11 +33,12 @@ export function calculateSM2(card: SRSCard, grade: SRSGrade): {
       interval = Math.round(interval * easeFactor);
     }
     repetition += 1;
-  }
 
-  // Update ease factor: EF' = EF + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02))
-  const delta = 0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02);
-  easeFactor = Math.max(1.3, Math.min(3.0, easeFactor + delta));
+    // Update ease factor only on successful recall (grade >= 3):
+    // EF' = EF + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02))
+    const delta = 0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02);
+    easeFactor = Math.max(1.3, Math.min(3.0, easeFactor + delta));
+  }
 
   // Determine card state
   let state: CardState = 'learning';

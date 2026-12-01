@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -121,9 +122,10 @@ function buildManifest() {
     const stem = fileName.replace(/\.[^/.]+$/, '').toLowerCase();
     const stat = fs.statSync(fullPath);
     const encodedSegments = relFromDownloads.split('/').map(encodeURIComponent).join('/');
+    const idHash = crypto.createHash('sha256').update(relFromDownloads).digest('hex').slice(0, 16);
 
     resources.push({
-      id: `res_${Buffer.from(relFromDownloads).toString('base64url').slice(0, 16)}`,
+      id: `res_${idHash}`,
       title: cleanTitle(fileName),
       fileName,
       level: detectLevel(relFromDownloads),

@@ -45,7 +45,14 @@ export const SRSFlashcardView: React.FC<SRSFlashcardViewProps> = ({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const currentCard = dueCards[currentIndex];
+  useEffect(() => {
+    setCurrentIndex(0);
+    setCompletedCount(0);
+    setIsFlipped(false);
+  }, [selectedLevel]);
+
+  const safeIndex = dueCards.length > 0 ? Math.min(currentIndex, dueCards.length - 1) : 0;
+  const currentCard = dueCards[safeIndex];
 
   // Play Native Japanese Speech or imported audio file
   const handlePronounce = useCallback(
@@ -134,12 +141,12 @@ export const SRSFlashcardView: React.FC<SRSFlashcardViewProps> = ({
       onRecordStudyActivity();
       setCompletedCount((prev) => prev + 1);
 
+      // Grading sets dueDate in the future so the graded card leaves dueCards;
+      // keeping index at 0 (or clamping) advances cleanly to the next due card without skipping.
       setIsFlipped(false);
-      if (currentIndex < dueCards.length - 1) {
-        setCurrentIndex((prev) => prev + 1);
-      }
+      setCurrentIndex((prev) => Math.max(0, Math.min(prev, dueCards.length - 2)));
     },
-    [currentCard, currentIndex, dueCards.length, onRecordStudyActivity, onUpdateCard]
+    [currentCard, dueCards.length, onRecordStudyActivity, onUpdateCard]
   );
 
   // Keyboard navigation shortcuts
@@ -168,7 +175,7 @@ export const SRSFlashcardView: React.FC<SRSFlashcardViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentCard, handleGrade, handlePronounce, isFlipped]);
 
-  if (!currentCard || currentIndex >= dueCards.length) {
+  if (!currentCard || dueCards.length === 0) {
     return (
       <div className="max-w-2xl mx-auto py-12 text-center bg-white dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700 p-8 shadow-xs">
         <div className="w-16 h-16 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold font-serif">
@@ -208,7 +215,7 @@ export const SRSFlashcardView: React.FC<SRSFlashcardViewProps> = ({
           <span>JLPT {selectedLevel} Spaced Repetition</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums font-semibold text-stone-900 dark:text-stone-100">
-            Card {currentIndex + 1} of {dueCards.length}
+            Card {completedCount + 1} of {completedCount + dueCards.length}
           </span>
         </div>
 
@@ -263,7 +270,9 @@ export const SRSFlashcardView: React.FC<SRSFlashcardViewProps> = ({
       <div className="w-full bg-stone-200 dark:bg-stone-700 rounded-full h-1.5 overflow-hidden">
         <div
           className="bg-indigo-900 dark:bg-indigo-500 h-1.5 rounded-full transition-all duration-300"
-          style={{ width: `${((currentIndex + 1) / dueCards.length) * 100}%` }}
+          style={{
+            width: `${((completedCount + 1) / Math.max(1, completedCount + dueCards.length)) * 100}%`,
+          }}
         ></div>
       </div>
 

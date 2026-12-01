@@ -230,9 +230,9 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
   // Get line width based on brush size
   const getLineWidth = (width: number) => {
     const scale = width / 400; // normalize to 400px base
-    if (brushSize === 'fine') return 5 * scale;
-    if (brushSize === 'calligraphy') return 18 * scale;
-    return 10 * scale; // medium default
+    if (brushSize === 'fine') return 4 * scale;
+    if (brushSize === 'calligraphy') return 12 * scale;
+    return 7 * scale; // medium default
   };
 
   // Redraw canvas content

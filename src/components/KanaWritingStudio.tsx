@@ -123,7 +123,7 @@ const TraceBox: React.FC<TraceBoxProps> = ({ guideChar, guideOpacity, label, cle
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#1B2A4A';
-    ctx.lineWidth = e.pointerType === 'pen' && e.pressure > 0 ? Math.max(4, e.pressure * 11) : 7;
+    ctx.lineWidth = e.pointerType === 'pen' && e.pressure > 0 ? Math.max(3, e.pressure * 6.5) : 4.5;
     setStrokeCount((s) => s + 1);
   };
 
@@ -165,7 +165,7 @@ const TraceBox: React.FC<TraceBoxProps> = ({ guideChar, guideOpacity, label, cle
         {/* Guide Character */}
         {guideOpacity > 0 && (
           <div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-7xl sm:text-8xl text-stone-900"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-8xl sm:text-9xl text-stone-900"
             style={{ opacity: guideOpacity }}
             lang="ja"
           >
@@ -174,8 +174,8 @@ const TraceBox: React.FC<TraceBoxProps> = ({ guideChar, guideOpacity, label, cle
         )}
         <canvas
           ref={canvasRef}
-          width={240}
-          height={240}
+          width={320}
+          height={320}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -834,7 +834,7 @@ export const KanaWritingStudio: React.FC = () => {
                 </label>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
                 <TraceBox guideChar={wordChars[0] || current.char} guideOpacity={0.26} label="1 · Guide" clearSignal={clearSignal} />
                 <TraceBox guideChar={wordChars[1] || current.char} guideOpacity={0.12} label="2 · Light" clearSignal={clearSignal} />
                 <TraceBox guideChar={wordChars[2] || current.char} guideOpacity={wordWritingMode ? 0.12 : 0} label={wordWritingMode ? '3 · Word' : '3 · Memory'} clearSignal={clearSignal} />

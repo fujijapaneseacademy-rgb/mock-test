@@ -175,7 +175,13 @@ export const ResourceLibraryView: React.FC<ResourceLibraryViewProps> = ({ select
       ) {
         return false;
       }
-      if (categoryFilter === 'official' && !item.relativePath.toLowerCase().includes('official')) {
+      if (
+        categoryFilter === 'official' &&
+        !['exam-paper', 'textbook', 'answer-key'].includes(item.category) &&
+        !item.relativePath.toLowerCase().includes('official') &&
+        !item.relativePath.toLowerCase().includes('irodori') &&
+        !item.relativePath.toLowerCase().includes('hiragana')
+      ) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -193,7 +199,7 @@ export const ResourceLibraryView: React.FC<ResourceLibraryViewProps> = ({ select
   const filteredCurated = useMemo(() => {
     return CURATED_OFFICIAL_PACKS.filter((card) => {
       if (levelFilter !== 'ALL' && !card.levels.includes(levelFilter)) return false;
-      if (categoryFilter !== 'all' && categoryFilter !== 'official' && card.category !== categoryFilter) {
+      if (categoryFilter !== 'all' && card.category !== categoryFilter) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -488,20 +494,20 @@ export const ResourceLibraryView: React.FC<ResourceLibraryViewProps> = ({ select
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-stone-900 flex items-center gap-2">
             <FileText className="w-5 h-5 text-indigo-700" />
-            <span>Local Academy Downloads ({filteredLocalResources.length})</span>
+            <span>Academy Study Downloads ({filteredLocalResources.length})</span>
           </h2>
-          <span className="text-xs text-stone-500 font-mono">
-            Indexed from public/downloads/ via npm run sync:resources
+          <span className="text-xs text-stone-500">
+            PDFs, audio tracks &amp; study sheets
           </span>
         </div>
 
         {filteredLocalResources.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-6 text-center space-y-2">
             <p className="text-sm font-semibold text-stone-800">
-              No local files indexed in <code className="px-1.5 py-0.5 bg-stone-100 rounded text-xs">public/downloads/</code> for this filter yet.
+              No downloadable study files match this filter yet.
             </p>
             <p className="text-xs text-stone-500 max-w-xl mx-auto">
-              Drop your downloaded Google Drive folders (<code className="bg-stone-100 px-1 rounded">JLPT N5 Paper</code> – <code className="bg-stone-100 px-1 rounded">JLPT N1 Paper</code>) into <code className="bg-stone-100 px-1 rounded">public/downloads/</code> and run <code className="bg-stone-100 px-1 rounded">npm run sync:resources</code>, or use the Official Free Packs & Printable Fuji Exam Papers below.
+              Try switching to All Levels or another category, or explore the Official Free Packs and Printable Fuji Mock Exam Papers below.
             </p>
           </div>
         ) : (

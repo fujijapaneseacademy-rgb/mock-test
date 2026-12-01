@@ -72,6 +72,92 @@ export const onRequest = async (context: {
   const url = new URL(request.url);
   const route = url.pathname.replace(/^\/api/, '');
 
+  if (route === '/download' && request.method === 'GET') {
+    const rawFile = url.searchParams.get('file');
+    if (!rawFile || !rawFile.trim()) {
+      return jsonResponse(request, env, { error: 'Missing file parameter.' }, 400);
+    }
+
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rawFile.trim());
+    } catch {
+      return jsonResponse(request, env, { error: 'Invalid file parameter encoding.' }, 400);
+    }
+
+    // Strict path-traversal & scheme validation
+    if (
+      decoded.includes('\0') ||
+      decoded.includes('\\') ||
+      decoded.includes('..') ||
+      /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(decoded) ||
+      decoded.startsWith('//')
+    ) {
+      return jsonResponse(request, env, { error: 'Invalid file path.' }, 400);
+    }
+
+    let normalized = decoded.replace(/^\/+/, '');
+    if (normalized.startsWith('downloads/')) {
+      normalized = normalized.slice('downloads/'.length);
+    }
+    const segments = normalized.split('/').filter(Boolean);
+    if (segments.length === 0 || segments.some((s) => s === '.' || s === '..')) {
+      return jsonResponse(request, env, { error: 'Invalid file path.' }, 400);
+    }
+
+    const assetPath = `/downloads/${segments.map(encodeURIComponent).join('/')}`;
+    if (!env.ASSETS || typeof env.ASSETS.fetch !== 'function') {
+      return jsonResponse(request, env, { error: 'Static asset fetcher is unavailable.' }, 503);
+    }
+
+    try {
+      const assetUrl = new URL(assetPath, url.origin);
+      const assetRes = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: 'GET' }));
+      if (!assetRes.ok) {
+        return jsonResponse(request, env, { error: 'Requested file not found.' }, 404);
+      }
+
+      const fileName = segments[segments.length - 1].replace(/["\r\n]/g, '_');
+      const lower = fileName.toLowerCase();
+      const inferredType = lower.endsWith('.pdf')
+        ? 'application/pdf'
+        : lower.endsWith('.mp3')
+        ? 'audio/mpeg'
+        : lower.endsWith('.wav')
+        ? 'audio/wav'
+        : lower.endsWith('.m4a')
+        ? 'audio/mp4'
+        : lower.endsWith('.ogg')
+        ? 'audio/ogg'
+        : lower.endsWith('.png')
+        ? 'image/png'
+        : lower.endsWith('.jpg') || lower.endsWith('.jpeg')
+        ? 'image/jpeg'
+        : lower.endsWith('.webp')
+        ? 'image/webp'
+        : lower.endsWith('.zip')
+        ? 'application/zip'
+        : 'application/octet-stream';
+
+      const headers = new Headers(assetRes.headers);
+      if (!headers.get('Content-Type')) {
+        headers.set('Content-Type', inferredType);
+      }
+      headers.set('Content-Disposition', `attachment; filename="${fileName}"`);
+      headers.set('X-Content-Type-Options', 'nosniff');
+      for (const [k, v] of Object.entries(buildCorsHeaders(request, env))) {
+        headers.set(k, v);
+      }
+
+      return new Response(assetRes.body, {
+        status: 200,
+        headers,
+      });
+    } catch {
+      return jsonResponse(request, env, { error: 'Failed to retrieve file.' }, 500);
+    }
+  }
+
   if (route === '/health' && request.method === 'GET') {
     const cfAppId = (env.CASHFREE_APP_ID || env.VITE_CASHFREE_APP_ID)?.trim();
     return jsonResponse(request, env, {

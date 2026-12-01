@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { MockExam, ExamResult, StudentProfile, ExamQuestion, SectionScoreReport, ExamTrack } from '../types';
 import {
   playJapaneseAudio,
@@ -67,6 +67,15 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
   // Post-submission review mode
   const [submittedResult, setSubmittedResult] = useState<ExamResult | null>(null);
 
+  const deadlineRef = useRef<number | null>(null);
+  const timeRemainingRef = useRef<number>(exam.durationMinutes * 60);
+  const handleSubmitRef = useRef<() => void>(() => {});
+  const autoSubmittedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    timeRemainingRef.current = timeRemainingSeconds;
+  }, [timeRemainingSeconds]);
+
   // Filter exams by active track (JLPT vs NAT-TEST)
   const currentTrack: ExamTrack = exam.track || 'jlpt';
 
@@ -94,34 +103,67 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     Object.keys(mcqAnswers).length +
     Object.values(openEndedAnswers).filter((v) => v.trim().length > 0).length;
 
-  // Countdown timer for Timed Exam Mode
+  // Countdown timer for Timed Exam Mode using absolute deadline + visibilitychange sync
   useEffect(() => {
-    if (testMode !== 'timed-exam' || isTimerPaused || submittedResult !== null) return;
-
-    if (timeRemainingSeconds <= 0) {
-      handleSubmit();
+    if (testMode !== 'timed-exam' || isTimerPaused || submittedResult !== null) {
+      deadlineRef.current = null;
       return;
     }
 
-    const timer = setInterval(() => {
-      setTimeRemainingSeconds((prev) => Math.max(0, prev - 1));
-    }, 1000);
+    autoSubmittedRef.current = false;
+    deadlineRef.current = Date.now() + timeRemainingRef.current * 1000;
 
-    return () => clearInterval(timer);
-  }, [timeRemainingSeconds, testMode, isTimerPaused, submittedResult]);
+    const syncTimer = () => {
+      if (deadlineRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000));
+      setTimeRemainingSeconds(remaining);
+      if (remaining <= 0 && !autoSubmittedRef.current) {
+        autoSubmittedRef.current = true;
+        handleSubmitRef.current();
+      }
+    };
+
+    syncTimer();
+    const timer = setInterval(syncTimer, 1000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncTimer();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [testMode, isTimerPaused, submittedResult, exam.id]);
+
+  // Prevent mid-exam answer/explanation leaks in active timed-exam mode
+  useEffect(() => {
+    if (testMode === 'timed-exam' && submittedResult === null) {
+      setIsResearchDrawerOpen(false);
+      setResearchTargetQuestion(null);
+    }
+  }, [testMode, submittedResult]);
 
   // When active exam changes, reset timers, answers & stop audio
   useEffect(() => {
     stopJapaneseAudio();
     setIsPlayingAudio(false);
     setPlayedListeningIds({});
-    setTimeRemainingSeconds(exam.durationMinutes * 60);
+    const initialSeconds = exam.durationMinutes * 60;
+    timeRemainingRef.current = initialSeconds;
+    deadlineRef.current = Date.now() + initialSeconds * 1000;
+    autoSubmittedRef.current = false;
+    setTimeRemainingSeconds(initialSeconds);
     setMcqAnswers({});
     setOpenEndedAnswers({});
     setFlaggedQuestions({});
     setActiveSectionIndex(0);
     setSubmittedResult(null);
-  }, [exam.id]);
+    setIsResearchDrawerOpen(false);
+    setResearchTargetQuestion(null);
+  }, [exam.id, exam.durationMinutes]);
 
   // Stop any ongoing audio on component unmount
   useEffect(() => {
@@ -191,6 +233,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
   };
 
   const handleOpenResearch = (question: ExamQuestion) => {
+    if (testMode === 'timed-exam' && submittedResult === null) return;
     setResearchTargetQuestion(question);
     setIsResearchDrawerOpen(true);
   };
@@ -229,7 +272,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
         // For NAT-TEST: Minimum 25% in each section
         // For JLPT: Minimum 19/60 (31.6%) in each section
         const minPassPct = section.minPassPercentage || (exam.track === 'nat_test' ? 25 : 31.6);
-        const minRequiredPoints = section.passingScore || Math.ceil((minPassPct / 100) * sTotal);
+        const minRequiredPoints = Math.ceil((minPassPct / 100) * sTotal);
         const sectionPct = sTotal > 0 ? Math.round((sEarned / sTotal) * 100) : 100;
         const passedCutoff = sEarned >= minRequiredPoints;
 
@@ -249,9 +292,14 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
         };
       });
 
+      const actualTotalPoints =
+        sectionBreakdown.reduce((sum, s) => sum + s.total, 0) || exam.totalPoints;
+      const passRatio = exam.passingScore / Math.max(1, exam.totalPoints);
+      const effectivePassingScore = Math.round(actualTotalPoints * passRatio);
+
       let totalEarned = mcqEarned;
-      let percentage = Math.round((totalEarned / exam.totalPoints) * 100);
-      let passedOverall = totalEarned >= exam.passingScore;
+      let percentage = actualTotalPoints > 0 ? Math.round((totalEarned / actualTotalPoints) * 100) : 0;
+      let passedOverall = totalEarned >= effectivePassingScore;
       let passedSectionalCutoff = failedSections.length === 0;
       let passedFinal = passedOverall && passedSectionalCutoff;
 
@@ -407,6 +455,10 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
       setIsSubmitting(false);
     }
   }, [exam, isSubmitting, mcqAnswers, mcqQuestions, openEndedAnswers, openEndedQuestions, flaggedQuestions, timeRemainingSeconds, testMode, onSubmitExam]);
+
+  useEffect(() => {
+    handleSubmitRef.current = handleSubmit;
+  }, [handleSubmit]);
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-20 px-3 sm:px-4">
@@ -571,10 +623,14 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
           ) : (
             <button
               onClick={() => {
+                const initialSeconds = exam.durationMinutes * 60;
+                timeRemainingRef.current = initialSeconds;
+                deadlineRef.current = Date.now() + initialSeconds * 1000;
+                autoSubmittedRef.current = false;
                 setSubmittedResult(null);
                 setMcqAnswers({});
                 setOpenEndedAnswers({});
-                setTimeRemainingSeconds(exam.durationMinutes * 60);
+                setTimeRemainingSeconds(initialSeconds);
               }}
               className="px-4 py-2 text-xs font-bold text-indigo-900 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer border border-indigo-200 dark:border-indigo-800 flex items-center space-x-1"
             >
@@ -592,7 +648,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
             <div className="space-y-1">
               <div className="flex items-center space-x-2">
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-stone-500">
-                  Certificate #{submittedResult.certificateNumber}
+                  Practice Attempt #{submittedResult.certificateNumber}
                 </span>
                 <span className="text-stone-300">•</span>
                 <span className="text-xs font-semibold text-stone-500">
@@ -600,14 +656,14 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
                 </span>
               </div>
               <h2 className="text-xl sm:text-2xl font-black text-stone-900 dark:text-white tracking-tight">
-                Official {currentTrack === 'nat_test' ? 'NAT-TEST' : 'JLPT'} Performance Evaluation
+                Fuji Practice Assessment Report ({currentTrack === 'nat_test' ? 'NAT-TEST' : 'JLPT'} {exam.level})
               </h2>
               <p className="text-xs text-stone-500">
-                Fuji Japanese Academy Academic Examination Board
+                Fuji Japanese Academy Practice Simulation · Not an official JEES/Japan Foundation score report
               </p>
             </div>
 
-            {/* Official Pass/Fail Seal Graphic */}
+            {/* Practice Pass/Fail Badge */}
             <div className="flex items-center space-x-4">
               <div
                 className={`w-24 h-24 rounded-full border-4 flex flex-col items-center justify-center p-2 text-center rotate-3 shadow-md ${
@@ -617,7 +673,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
                 }`}
               >
                 <span className="text-[10px] font-bold uppercase tracking-widest font-mono">
-                  {submittedResult.passedFinal ? 'CERTIFIED' : 'RESULT'}
+                  {submittedResult.passedFinal ? 'PRACTICE PASS' : 'RESULT'}
                 </span>
                 <span className="text-xl font-black font-sans leading-none my-1">
                   {submittedResult.passedFinal ? '合格' : '不合格'}
@@ -1133,13 +1189,13 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
         )}
       </div>
 
-      {/* Slide-Over Question Research Drawer */}
+      {/* Slide-Over Question Research Drawer (blocked during active timed-exam) */}
       <ExamResearchDrawer
         question={researchTargetQuestion}
         track={currentTrack}
         level={exam.level}
         userSelectedOption={researchTargetQuestion ? mcqAnswers[researchTargetQuestion.id] : undefined}
-        isOpen={isResearchDrawerOpen}
+        isOpen={isResearchDrawerOpen && (testMode === 'study-research' || submittedResult !== null)}
         onClose={() => setIsResearchDrawerOpen(false)}
       />
 

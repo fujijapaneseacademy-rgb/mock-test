@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { JLPTLevel, StudentProfile, SRSCard, ExamResult } from '../types';
 import { getSRSMetrics } from '../utils/srsEngine';
+import { computeDashboardReadiness, computePast7DaysActivity } from '../utils/dashboardMetrics';
 import { getTrialStatus } from '../utils/securityStorage';
 import { DailyGoalCard } from './DailyGoalCard';
 import { SmartStudyPulse } from './SmartStudyPulse';
@@ -41,28 +42,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const metrics = getSRSMetrics(cards, selectedLevel);
   const trial = getTrialStatus(profile);
 
-  // Calculate JLPT Readiness sub-scores based on reviews and mock exams
-  const levelResults = results.filter((r) => r.level === selectedLevel);
-  const avgExamScore =
-    levelResults.length > 0
-      ? Math.round(levelResults.reduce((acc, r) => acc + r.percentage, 0) / levelResults.length)
-      : 45;
+  // Calculate JLPT Readiness sub-scores based on real SRS reviews and mock exams
+  const readiness = computeDashboardReadiness(cards, results, selectedLevel);
+  const {
+    hasExamResults,
+    vocabReadiness,
+    grammarReadiness,
+    readingReadiness,
+    overallReadiness,
+  } = readiness;
 
-  const vocabReadiness = Math.min(100, Math.round((metrics.mastered * 20 + metrics.review * 10) / Math.max(1, metrics.total * 0.4)));
-  const grammarReadiness = Math.min(100, Math.round(avgExamScore * 0.95 + 10));
-  const readingReadiness = Math.min(100, Math.round(avgExamScore * 0.85 + 15));
-  const overallReadiness = Math.round((vocabReadiness * 0.4 + grammarReadiness * 0.3 + readingReadiness * 0.3));
-
-  // Past 7 days consistency indicators
-  const pastDays = [
-    { day: 'Mon', completed: true, count: 18 },
-    { day: 'Tue', completed: true, count: 24 },
-    { day: 'Wed', completed: true, count: 15 },
-    { day: 'Thu', completed: true, count: 30 },
-    { day: 'Fri', completed: true, count: 22 },
-    { day: 'Sat', completed: true, count: 40 },
-    { day: 'Sun', completed: profile.cardsReviewedToday > 0, count: profile.cardsReviewedToday },
-  ];
+  // Past 7 days consistency indicators from real profile.studyHistory
+  const { days: pastDays, hasStudyHistory } = computePast7DaysActivity(profile);
 
   return (
     <div className="space-y-8 pb-12">
@@ -153,8 +144,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         dueCount={metrics.due}
         overallReadiness={overallReadiness}
         vocabReadiness={vocabReadiness}
-        grammarReadiness={grammarReadiness}
-        readingReadiness={readingReadiness}
+        grammarReadiness={grammarReadiness ?? 0}
+        readingReadiness={readingReadiness ?? 0}
         onStartSRS={onStartSRS}
         onStartExam={onStartExam}
         onOpenKanjiTrace={onOpenKanjiTrace}
@@ -225,18 +216,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-xs text-stone-500 font-medium">JLPT {selectedLevel} Readiness</div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-bold text-emerald-700 font-mono tabular-nums">
-              {overallReadiness}%
+              {hasExamResults || vocabReadiness > 0 ? `${overallReadiness}%` : '—'}
             </span>
-            <span className="text-sm text-stone-600">mastery</span>
+            <span className="text-sm text-stone-600">
+              {hasExamResults ? 'mastery' : 'no exam yet'}
+            </span>
           </div>
-          <div className="mt-3 w-full bg-stone-100 rounded-full h-1.5 overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${overallReadiness}%` }}
-              transition={{ duration: 0.7, ease: 'easeOut' }}
-              className="bg-emerald-600 h-1.5 rounded-full"
-            />
-          </div>
+          {hasExamResults || vocabReadiness > 0 ? (
+            <div className="mt-3 w-full bg-stone-100 rounded-full h-1.5 overflow-hidden">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${overallReadiness}%` }}
+                transition={{ duration: 0.7, ease: 'easeOut' }}
+                className="bg-emerald-600 h-1.5 rounded-full"
+              />
+            </div>
+          ) : (
+            <p className="mt-3 text-xs text-stone-500">
+              Take a mock exam to see your readiness
+            </p>
+          )}
         </motion.div>
 
         {/* Metric 4: Free Trial Countdown */}
@@ -290,24 +289,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-7 gap-2 pt-2">
-              {pastDays.map((d, idx) => (
-                <div
-                  key={idx}
-                  className={`p-3 rounded-lg border text-center transition-colors ${
-                    d.completed
-                      ? 'bg-indigo-50/60 border-indigo-200 text-indigo-950'
-                      : 'bg-stone-50 border-stone-200 text-stone-400'
-                  }`}
-                >
-                  <div className="text-xs font-medium">{d.day}</div>
-                  <div className="text-lg font-bold mt-1 font-mono tabular-nums">
-                    {d.count}
+            {!hasStudyHistory ? (
+              <div className="text-center py-6 border border-dashed border-stone-200 rounded-lg">
+                <p className="text-xs font-medium text-stone-600">No study history yet</p>
+                <p className="text-[11px] text-stone-500 mt-1">
+                  Complete your first SRS flashcard session or mock exam to start tracking daily consistency.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-7 gap-2 pt-2">
+                {pastDays.map((d) => (
+                  <div
+                    key={d.date}
+                    className={`p-3 rounded-lg border text-center transition-colors ${
+                      d.completed
+                        ? 'bg-indigo-50/60 border-indigo-200 text-indigo-950'
+                        : 'bg-stone-50 border-stone-200 text-stone-400'
+                    }`}
+                  >
+                    <div className="text-xs font-medium">{d.day}</div>
+                    <div className="text-lg font-bold mt-1 font-mono tabular-nums">
+                      {d.count}
+                    </div>
+                    <div className="text-[10px] text-stone-500 mt-0.5">cards</div>
                   </div>
-                  <div className="text-[10px] text-stone-500 mt-0.5">cards</div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* SuperMemo SM-2 Interval Breakdown */}
@@ -394,22 +402,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
                   <span className="text-stone-700">Grammar & Syntax (文法)</span>
-                  <span className="font-mono tabular-nums text-stone-900">{grammarReadiness}%</span>
+                  <span className="font-mono tabular-nums text-stone-900">
+                    {grammarReadiness !== null ? `${grammarReadiness}%` : '—'}
+                  </span>
                 </div>
                 <div className="w-full bg-stone-100 rounded-full h-1.5">
-                  <div className="bg-stone-800 h-1.5 rounded-full" style={{ width: `${grammarReadiness}%` }}></div>
+                  <div
+                    className="bg-stone-800 h-1.5 rounded-full"
+                    style={{ width: `${grammarReadiness ?? 0}%` }}
+                  ></div>
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs font-medium mb-1">
                   <span className="text-stone-700">Reading Comprehension (読解)</span>
-                  <span className="font-mono tabular-nums text-stone-900">{readingReadiness}%</span>
+                  <span className="font-mono tabular-nums text-stone-900">
+                    {readingReadiness !== null ? `${readingReadiness}%` : '—'}
+                  </span>
                 </div>
                 <div className="w-full bg-stone-100 rounded-full h-1.5">
-                  <div className="bg-stone-800 h-1.5 rounded-full" style={{ width: `${readingReadiness}%` }}></div>
+                  <div
+                    className="bg-stone-800 h-1.5 rounded-full"
+                    style={{ width: `${readingReadiness ?? 0}%` }}
+                  ></div>
                 </div>
               </div>
+
+              {!hasExamResults && (
+                <div className="p-2.5 rounded-lg bg-stone-50 border border-dashed border-stone-200 text-center">
+                  <p className="text-xs text-stone-600">Take a mock exam to see your readiness</p>
+                </div>
+              )}
 
               <div className="pt-2 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-stone-500 text-[11px]">Kanji Mastery Tools</span>

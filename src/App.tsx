@@ -605,14 +605,21 @@ export default function App() {
     setCustomExams((prev) => [newExam, ...prev]);
   };
 
-  // Update Subscription via Cashfree
+  // Update Subscription via verified Cashfree response
   const handleUpdateSubscription = (plan: 'monthly' | 'annual' | 'lifetime', customLink?: string) => {
+    const expiryDate =
+      plan === 'lifetime'
+        ? undefined
+        : new Date(
+            Date.now() + (plan === 'monthly' ? 30 : 365) * 24 * 60 * 60 * 1000
+          ).toISOString();
+
     setProfile((prev) => ({
       ...prev,
       isSubscribed: true,
       subscriptionPlan: plan,
       customCashfreeLink: customLink || prev.customCashfreeLink,
-      subscriptionExpiryDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+      subscriptionExpiryDate: expiryDate,
     }));
   };
 
