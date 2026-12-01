@@ -260,13 +260,14 @@ const KEIGO_LEVELS = [
 ];
 
 interface SpeakingFeedbackResult {
-  score: number;
+  score?: number;
   naturalness: string;
   grammarFeedback: string;
   particleNotes: string;
   keigoCheck: string;
   improvedNativeResponse: string;
   source?: string;
+  unavailable?: boolean;
 }
 
 interface DeconstructResult {
@@ -432,15 +433,26 @@ export const SpeakingAndDrillsHub: React.FC<SpeakingAndDrillsHubProps> = ({ card
           level,
         }),
       });
-      const data = (await res.json()) as SpeakingFeedbackResult;
+      const data = (await res.json()) as SpeakingFeedbackResult & { error?: string };
+      if (!res.ok) {
+        setSpeakingFeedback({
+          unavailable: true,
+          naturalness: data?.error || 'AI feedback unavailable. Please try again later.',
+          grammarFeedback: 'AI grammar evaluation is currently unavailable.',
+          particleNotes: 'Compare your particle usage against the native benchmark below.',
+          keigoCheck: 'Verify polite endings (です/ます) match the scenario.',
+          improvedNativeResponse: activeScenario.sampleReplyJp,
+        });
+        return;
+      }
       setSpeakingFeedback(data);
     } catch {
       setSpeakingFeedback({
-        score: 80,
-        naturalness: 'Offline evaluation: Clear sentence structure.',
-        grammarFeedback: 'Ensure polite endings (です/ます) match the scenario.',
-        particleNotes: 'Check は/が and を/に placement.',
-        keigoCheck: 'Good effort on workplace register.',
+        unavailable: true,
+        naturalness: 'AI feedback unavailable (network or server error).',
+        grammarFeedback: 'AI grammar evaluation is currently unavailable.',
+        particleNotes: 'Compare your particle usage against the native benchmark below.',
+        keigoCheck: 'Verify polite endings (です/ます) match the scenario.',
         improvedNativeResponse: activeScenario.sampleReplyJp,
       });
     } finally {
@@ -654,7 +666,9 @@ export const SpeakingAndDrillsHub: React.FC<SpeakingAndDrillsHubProps> = ({ card
                     AI Fluency Diagnostic
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-xs font-bold">
-                    Score: {speakingFeedback.score}/100
+                    {typeof speakingFeedback.score === 'number'
+                      ? `Score: ${speakingFeedback.score}/100`
+                      : 'AI score unavailable'}
                   </span>
                 </div>
                 <p className="text-sm text-stone-800">{speakingFeedback.naturalness}</p>

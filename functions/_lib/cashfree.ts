@@ -338,7 +338,16 @@ export async function handleCashfreeVerify(request: Request, env: Env): Promise<
       .bind(orderId)
       .first();
 
-    if (dbOrder && dbOrder.user_id !== auth.session.userId) {
+    if (!dbOrder) {
+      return jsonResponse(
+        request,
+        env,
+        { success: false, verified: false, orderId, error: 'Payment order not found.' },
+        404
+      );
+    }
+
+    if (dbOrder.user_id !== auth.session.userId) {
       return jsonResponse(
         request,
         env,
@@ -493,8 +502,8 @@ async function verifyCashfreeWebhookSignature(
 }
 
 export async function handleCashfreeWebhook(request: Request, env: Env): Promise<Response> {
-  const cf = getCashfreeConfig(env);
-  if (!cf) {
+  const webhookSecret = env.CASHFREE_SECRET_KEY?.trim();
+  if (!webhookSecret) {
     return jsonResponse(
       request,
       env,
@@ -520,11 +529,34 @@ export async function handleCashfreeWebhook(request: Request, env: Env): Promise
   }
 
   const signatureValid = await verifyCashfreeWebhookSignature(
-    cf.secretKey,
+    webhookSecret,
     timestamp,
     rawBody,
     signature
   );
+
+  const nowIso = new Date().toISOString();
+
+  if (!signatureValid) {
+    if (env.DB) {
+      try {
+        await env.DB.prepare(
+          `INSERT INTO payment_webhook_events (id, event_id, order_id, event_type, signature_valid, payload_json, processed_at)
+           VALUES (?, ?, NULL, 'INVALID_SIGNATURE', 0, ?, ?)`
+        )
+          .bind(crypto.randomUUID(), `invalid:${crypto.randomUUID()}`, rawBody, nowIso)
+          .run();
+      } catch {
+        // ignore
+      }
+    }
+    return jsonResponse(
+      request,
+      env,
+      { received: false, error: 'Invalid webhook signature.' },
+      401
+    );
+  }
 
   let payload: Record<string, any> = {};
   try {
@@ -540,28 +572,6 @@ export async function handleCashfreeWebhook(request: Request, env: Env): Promise
     ? String(payload.data.payment.cf_payment_id)
     : null;
   const eventId = cfPaymentId ? `${eventType}:${cfPaymentId}` : `${eventType}:${orderId || 'none'}:${timestamp}`;
-  const nowIso = new Date().toISOString();
-
-  if (!signatureValid) {
-    if (env.DB) {
-      try {
-        await env.DB.prepare(
-          `INSERT INTO payment_webhook_events (id, event_id, order_id, event_type, signature_valid, payload_json, processed_at)
-           VALUES (?, ?, ?, ?, 0, ?, ?)`
-        )
-          .bind(crypto.randomUUID(), `invalid:${crypto.randomUUID()}`, orderId, eventType, rawBody, nowIso)
-          .run();
-      } catch {
-        // ignore
-      }
-    }
-    return jsonResponse(
-      request,
-      env,
-      { received: false, error: 'Invalid webhook signature.' },
-      401
-    );
-  }
 
   if (env.DB) {
     const existingEvent = await env.DB.prepare(
