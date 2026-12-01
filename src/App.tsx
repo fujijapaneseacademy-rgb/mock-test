@@ -23,7 +23,6 @@ import {
   saveSRSCards,
   loadExamResults,
   saveExamResults,
-  loadUserRole,
   saveUserRole,
   loadQuestionBank,
   saveQuestionBank,
@@ -80,8 +79,10 @@ import {
 } from './utils/currency';
 import {
   GoogleUser,
+  getAuthMe,
   getCloudStatus,
   loadFromCloudflare,
+  logoutSession,
   saveToCloudflare,
 } from './utils/cloudSync';
 import { SyncState } from './components/GoogleSignInButton';
@@ -96,17 +97,9 @@ export default function App() {
   });
   const [results, setResults] = useState<ExamResult[]>(() => loadExamResults());
 
-  // Role management: Main page (/) is strictly Student-only; Admin & Teacher live on separate /admin and /teacher routes
-  const getInitialRoleFromUrl = (): UserRole => {
-    if (typeof window === 'undefined') return 'student';
-    const path = window.location.pathname.toLowerCase();
-    const portalParam = new URLSearchParams(window.location.search).get('portal')?.toLowerCase();
-    if (path.startsWith('/admin') || portalParam === 'admin') return 'admin';
-    if (path.startsWith('/teacher') || portalParam === 'teacher') return 'teacher';
-    return 'student';
-  };
-
-  const [userRole, setUserRole] = useState<UserRole>(getInitialRoleFromUrl);
+  // Role management: Always default to 'student'; elevated roles ('teacher', 'admin')
+  // are granted exclusively by verified server auth (/api/auth/me or /api/auth/google).
+  const [userRole, setUserRole] = useState<UserRole>('student');
 
   // LMS Enterprise State
   const [questionBank, setQuestionBank] = useState<QuestionBankItem[]>(() =>
@@ -123,12 +116,7 @@ export default function App() {
   );
   const [customExams, setCustomExams] = useState<MockExam[]>(() => loadCustomExams());
 
-  const [currentTab, setCurrentTab] = useState<NavTab>(() => {
-    const initialRole = getInitialRoleFromUrl();
-    if (initialRole === 'admin') return 'admin-portal';
-    if (initialRole === 'teacher') return 'teacher-portal';
-    return 'dashboard';
-  });
+  const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
   const [selectedLevel, setSelectedLevel] = useState<JLPTLevel>(profile.targetLevel || 'N5');
 
   // Exam Hub Track State: 'jlpt' vs 'nat_test'
@@ -232,9 +220,26 @@ export default function App() {
     getCloudStatus().then((status) => {
       setCloudflareConfigured(status.cloudflareConfigured);
     });
+    getAuthMe().then((me) => {
+      if (me.authenticated && me.user) {
+        const verifiedRole: UserRole =
+          me.user.role === 'admin' || me.user.role === 'teacher' ? me.user.role : 'student';
+        setUserRole(verifiedRole);
+        if (verifiedRole === 'admin') setCurrentTab('admin-portal');
+        else if (verifiedRole === 'teacher') setCurrentTab('teacher-portal');
+      } else {
+        setUserRole('student');
+      }
+    });
   }, []);
 
   const handleGoogleSignIn = async (user: GoogleUser) => {
+    const verifiedRole: UserRole =
+      user.role === 'admin' || user.role === 'teacher' ? user.role : 'student';
+    setUserRole(verifiedRole);
+    if (verifiedRole === 'admin') setCurrentTab('admin-portal');
+    else if (verifiedRole === 'teacher') setCurrentTab('teacher-portal');
+
     const updatedProfile: StudentProfile = {
       ...profile,
       name: user.name || profile.name,
@@ -285,6 +290,9 @@ export default function App() {
   };
 
   const handleSignOut = () => {
+    void logoutSession();
+    setUserRole('student');
+    setCurrentTab('dashboard');
     setProfile((prev) => ({
       ...prev,
       googleSub: undefined,
@@ -617,13 +625,14 @@ export default function App() {
         onOpenCashfree={() => setIsCashfreeOpen(true)}
         userRole={userRole}
         onSelectRole={(role) => {
-          setUserRole(role);
-          saveUserRole(role);
-          setActiveExam(null);
-          setSelectedDiagnosticResult(null);
-          if (role === 'admin') setCurrentTab('admin-portal');
-          else if (role === 'teacher') setCurrentTab('teacher-portal');
-          else setCurrentTab('dashboard');
+          // Only allow stepping down to student view on the client; elevated roles require server auth
+          if (role === 'student') {
+            setUserRole('student');
+            saveUserRole('student');
+            setActiveExam(null);
+            setSelectedDiagnosticResult(null);
+            setCurrentTab('dashboard');
+          }
         }}
         mistakesCount={mistakes.filter((m) => !m.mastered).length}
         currency={currency}

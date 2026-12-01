@@ -2,39 +2,28 @@
  * Cloudflare Pages Function handling all /api/* routes natively on Cloudflare's edge:
  * - GET  /api/health
  * - GET  /api/cloud/status
- * - GET  /api/cloud/load
- * - POST /api/cloud/sync
+ * - GET  /api/cloud/load (authenticated, session-scoped)
+ * - POST /api/cloud/sync (authenticated, session-scoped)
  * - POST /api/auth/google
+ * - GET  /api/auth/me
+ * - POST /api/auth/logout
  * - POST /api/tts
  */
 
-interface Env {
-  DB?: {
-    prepare: (sql: string) => {
-      bind: (...params: unknown[]) => {
-        first: <T = Record<string, unknown>>() => Promise<T | null>;
-        run: () => Promise<{ success: boolean }>;
-      };
-    };
-  };
-  KV?: {
-    get: (key: string) => Promise<string | null>;
-    put: (key: string, value: string) => Promise<void>;
-  };
-  VITE_GOOGLE_CLIENT_ID?: string;
-}
-
-function jsonResponse(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    },
-  });
-}
+import {
+  Env,
+  checkRateLimit,
+  getClientIp,
+  handleCorsPreflight,
+  jsonResponse,
+} from '../_lib/security';
+import {
+  createSessionCookieHeader,
+  handleAuthLogout,
+  handleAuthMe,
+  requireAuth,
+} from '../_lib/auth';
+import { loadUserProgress, saveUserProgress, upsertGoogleUser } from '../_lib/db';
 
 export const onRequest = async (context: {
   request: Request;
@@ -44,42 +33,56 @@ export const onRequest = async (context: {
   const { request, env } = context;
 
   if (request.method === 'OPTIONS') {
-    return jsonResponse({ ok: true }, 200);
+    return handleCorsPreflight(request, env);
   }
 
   const url = new URL(request.url);
   const route = url.pathname.replace(/^\/api/, '');
 
   if (route === '/health' && request.method === 'GET') {
-    return jsonResponse({
+    return jsonResponse(request, env, {
       status: 'ok',
       app: 'Fuji Japanese Academy API (Cloudflare Pages)',
-      googleConfigured: Boolean(env.VITE_GOOGLE_CLIENT_ID?.trim()),
+      googleConfigured: Boolean((env.GOOGLE_CLIENT_ID || env.VITE_GOOGLE_CLIENT_ID)?.trim()),
       d1Configured: Boolean(env.DB),
       kvConfigured: Boolean(env.KV),
     });
   }
 
   if (route === '/cloud/status' && request.method === 'GET') {
-    return jsonResponse({
-      googleConfigured: Boolean(env.VITE_GOOGLE_CLIENT_ID?.trim()),
+    return jsonResponse(request, env, {
+      googleConfigured: Boolean((env.GOOGLE_CLIENT_ID || env.VITE_GOOGLE_CLIENT_ID)?.trim()),
       cloudflareConfigured: Boolean(env.DB || env.KV),
       d1Configured: Boolean(env.DB),
       kvConfigured: Boolean(env.KV),
     });
   }
 
+  if (route === '/auth/me' && request.method === 'GET') {
+    return handleAuthMe(request, env);
+  }
+
+  if (route === '/auth/logout' && request.method === 'POST') {
+    return handleAuthLogout(request, env);
+  }
+
   if (route === '/auth/google' && request.method === 'POST') {
+    const ip = getClientIp(request);
+    const rate = await checkRateLimit(env, `auth_google:${ip}`, 30, 60);
+    if (!rate.allowed) {
+      return jsonResponse(request, env, { success: false, error: 'Too many login attempts.' }, 429);
+    }
+
     let body: { credential?: string } = {};
     try {
       body = (await request.json()) as { credential?: string };
     } catch {
-      return jsonResponse({ success: false, error: 'Invalid JSON body.' }, 400);
+      return jsonResponse(request, env, { success: false, error: 'Invalid JSON body.' }, 400);
     }
 
     const credential = body.credential;
     if (!credential) {
-      return jsonResponse({ success: false, error: 'Missing Google credential token.' }, 400);
+      return jsonResponse(request, env, { success: false, error: 'Missing Google credential token.' }, 400);
     }
 
     try {
@@ -87,7 +90,7 @@ export const onRequest = async (context: {
         `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
       );
       if (!verifyRes.ok) {
-        return jsonResponse({ success: false, error: 'Invalid or expired Google token.' }, 401);
+        return jsonResponse(request, env, { success: false, error: 'Invalid or expired Google token.' }, 401);
       }
 
       const payload = (await verifyRes.json()) as {
@@ -98,141 +101,133 @@ export const onRequest = async (context: {
         aud?: string;
       };
 
-      const expectedClientId = env.VITE_GOOGLE_CLIENT_ID?.trim();
+      const expectedClientId = (env.GOOGLE_CLIENT_ID || env.VITE_GOOGLE_CLIENT_ID)?.trim();
       if (expectedClientId && payload.aud !== expectedClientId) {
-        return jsonResponse({ success: false, error: 'Google Client ID mismatch.' }, 401);
+        return jsonResponse(request, env, { success: false, error: 'Google Client ID mismatch.' }, 401);
       }
 
       if (!payload.sub || !payload.email) {
-        return jsonResponse({ success: false, error: 'Incomplete Google user profile.' }, 400);
+        return jsonResponse(request, env, { success: false, error: 'Incomplete Google user profile.' }, 400);
       }
 
-      const user = {
-        sub: payload.sub,
+      const dbUser = await upsertGoogleUser(env.DB, {
+        googleSub: payload.sub,
         email: payload.email,
         name: payload.name || payload.email.split('@')[0],
-        picture: payload.picture,
-      };
+        avatarUrl: payload.picture,
+      });
 
-      if (env.DB) {
-        await env.DB.prepare(
-          `INSERT INTO users (google_sub, email, name, avatar_url, updated_at)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(google_sub) DO UPDATE SET
-             email = excluded.email,
-             name = excluded.name,
-             avatar_url = excluded.avatar_url,
-             updated_at = excluded.updated_at`
-        )
-          .bind(user.sub, user.email, user.name, user.picture || '', new Date().toISOString())
-          .run()
-          .catch(() => {});
-      }
+      const cookieHeader = await createSessionCookieHeader(
+        {
+          userId: dbUser.id,
+          googleSub: dbUser.googleSub,
+          email: dbUser.email,
+          name: dbUser.name,
+          avatarUrl: dbUser.avatarUrl,
+          role: dbUser.role,
+        },
+        env,
+        request.url
+      );
 
-      return jsonResponse({ success: true, user });
+      const extraHeaders: Record<string, string> = cookieHeader ? { 'Set-Cookie': cookieHeader } : {};
+
+      return jsonResponse(
+        request,
+        env,
+        {
+          success: true,
+          user: {
+            sub: dbUser.googleSub,
+            email: dbUser.email,
+            name: dbUser.name,
+            picture: dbUser.avatarUrl || undefined,
+            role: dbUser.role,
+          },
+        },
+        200,
+        extraHeaders
+      );
     } catch {
-      return jsonResponse({ success: false, error: 'Google authentication verification failed.' }, 500);
+      return jsonResponse(
+        request,
+        env,
+        { success: false, error: 'Google authentication verification failed.' },
+        500
+      );
     }
   }
 
   if (route === '/cloud/load' && request.method === 'GET') {
-    const userId = (url.searchParams.get('userId') || '').trim();
+    const auth = await requireAuth(request, env);
+    if (auth.response) return auth.response;
+
     if (!env.DB && !env.KV) {
-      return jsonResponse({ found: false, configured: false });
-    }
-    if (!userId) {
-      return jsonResponse({ found: false, configured: true, error: 'userId is required.' }, 400);
+      return jsonResponse(request, env, { found: false, configured: false });
     }
 
     try {
-      if (env.DB) {
-        const row = await env.DB.prepare(
-          'SELECT payload_json FROM user_progress WHERE user_id = ? LIMIT 1'
-        )
-          .bind(userId)
-          .first<{ payload_json?: string }>();
-        if (row?.payload_json) {
-          return jsonResponse({
-            found: true,
-            configured: true,
-            source: 'd1',
-            data: JSON.parse(row.payload_json),
-          });
-        }
+      const result = await loadUserProgress(env.DB, env.KV, auth.session.userId);
+      if (result.found) {
+        return jsonResponse(request, env, {
+          found: true,
+          configured: true,
+          source: result.source,
+          data: result.data,
+        });
       }
-
-      if (env.KV) {
-        const raw = await env.KV.get(`fuji_user_${userId}`);
-        if (raw) {
-          return jsonResponse({
-            found: true,
-            configured: true,
-            source: 'kv',
-            data: JSON.parse(raw),
-          });
-        }
-      }
-
-      return jsonResponse({ found: false, configured: true });
+      return jsonResponse(request, env, { found: false, configured: true });
     } catch {
-      return jsonResponse({ found: false, configured: true, error: 'Cloudflare load error.' }, 500);
+      return jsonResponse(request, env, { found: false, configured: true, error: 'Cloudflare load error.' }, 500);
     }
   }
 
   if (route === '/cloud/sync' && request.method === 'POST') {
+    const auth = await requireAuth(request, env);
+    if (auth.response) return auth.response;
+
     if (!env.DB && !env.KV) {
-      return jsonResponse({ synced: false, configured: false });
+      return jsonResponse(request, env, { synced: false, configured: false });
     }
 
-    let body: { userId?: string; payload?: unknown } = {};
+    let body: { payload?: unknown } = {};
     try {
-      body = (await request.json()) as { userId?: string; payload?: unknown };
+      body = (await request.json()) as { payload?: unknown };
     } catch {
-      return jsonResponse({ synced: false, configured: true, error: 'Invalid JSON body.' }, 400);
+      return jsonResponse(request, env, { synced: false, configured: true, error: 'Invalid JSON body.' }, 400);
     }
 
-    if (!body.userId || !body.payload) {
+    if (!body.payload) {
       return jsonResponse(
-        { synced: false, configured: true, error: 'userId and payload are required.' },
+        request,
+        env,
+        { synced: false, configured: true, error: 'payload is required.' },
         400
       );
     }
 
     try {
       const serialized = JSON.stringify(body.payload);
-      const nowIso = new Date().toISOString();
-      let d1Ok = false;
-      let kvOk = false;
-
-      if (env.DB) {
-        const res = await env.DB.prepare(
-          `INSERT INTO user_progress (user_id, payload_json, updated_at)
-           VALUES (?, ?, ?)
-           ON CONFLICT(user_id) DO UPDATE SET
-             payload_json = excluded.payload_json,
-             updated_at = excluded.updated_at`
-        )
-          .bind(body.userId, serialized, nowIso)
-          .run();
-        d1Ok = Boolean(res?.success);
-      }
-
-      if (env.KV) {
-        await env.KV.put(`fuji_user_${body.userId}`, serialized);
-        kvOk = true;
-      }
+      const { d1Synced, kvSynced } = await saveUserProgress(
+        env.DB,
+        env.KV,
+        auth.session.userId,
+        serialized
+      );
 
       return jsonResponse(
-        { synced: d1Ok || kvOk, configured: true, d1Synced: d1Ok, kvSynced: kvOk },
-        d1Ok || kvOk ? 200 : 502
+        request,
+        env,
+        { synced: d1Synced || kvSynced, configured: true, d1Synced, kvSynced },
+        d1Synced || kvSynced ? 200 : 502
       );
     } catch {
-      return jsonResponse({ synced: false, configured: true, error: 'Cloudflare sync error.' }, 500);
+      return jsonResponse(request, env, { synced: false, configured: true, error: 'Cloudflare sync error.' }, 500);
     }
   }
 
   if (route === '/tts' && request.method === 'POST') {
-    return jsonResponse({
+    return jsonResponse(request, env, {
       fallback: true,
       message: 'Using browser speech synthesis.',
     });
@@ -257,7 +252,7 @@ export const onRequest = async (context: {
     const findings = Array.isArray(state.research_findings) ? state.research_findings : [];
 
     if (route === '/intelligence/overview') {
-      return jsonResponse({
+      return jsonResponse(request, env, {
         supabaseConfigured: false,
         cloudflareD1Configured: Boolean(env.DB),
         cloudflareKvConfigured: Boolean(env.KV),
@@ -283,7 +278,7 @@ export const onRequest = async (context: {
     }
 
     if (route === '/intelligence/libraries') {
-      return jsonResponse({
+      return jsonResponse(request, env, {
         vocabulary: state.vocabulary_library || [],
         grammar: state.grammar_library || [],
         kanji: state.kanji_library || [],
@@ -301,11 +296,11 @@ export const onRequest = async (context: {
               (q: any) =>
                 q.approvalStatus === 'approved' && (tier === 'premium' || q.membershipTier !== 'premium')
             );
-      return jsonResponse({ tier, questions, freeTemplates: state.exam_templates || [] });
+      return jsonResponse(request, env, { tier, questions, freeTemplates: state.exam_templates || [] });
     }
 
     if (route === '/intelligence/review-queue') {
-      return jsonResponse({
+      return jsonResponse(request, env, {
         pendingQuestions: qb.filter((q: any) => q.approvalStatus === 'pending_review' || q.approvalStatus === 'ai_generated'),
         queue: state.question_review_queue || [],
         validations: state.question_validations || [],
@@ -314,15 +309,15 @@ export const onRequest = async (context: {
     }
 
     if (route === '/intelligence/sources') {
-      return jsonResponse({ sources, permissions: state.source_permissions || [] });
+      return jsonResponse(request, env, { sources, permissions: state.source_permissions || [] });
     }
 
     if (route === '/intelligence/documents') {
-      return jsonResponse({ documents: docs, versions: state.research_document_versions || [], extractedContent: [] });
+      return jsonResponse(request, env, { documents: docs, versions: state.research_document_versions || [], extractedContent: [] });
     }
 
     if (route === '/intelligence/question-bank/all') {
-      return jsonResponse({
+      return jsonResponse(request, env, {
         questions: qb,
         validations: state.question_validations || [],
         publishingEvents: state.publishing_events || [],
@@ -331,7 +326,7 @@ export const onRequest = async (context: {
     }
 
     if (route === '/intelligence/competitors') {
-      return jsonResponse({
+      return jsonResponse(request, env, {
         profiles: state.competitor_profiles || [],
         observations: state.competitor_observations || [],
         reports: state.competitor_reports || [],
@@ -339,7 +334,7 @@ export const onRequest = async (context: {
     }
 
     if (route === '/intelligence/usage-and-logs') {
-      return jsonResponse({
+      return jsonResponse(request, env, {
         monthlySpend: { totalCostUsd: 0, totalCalls: 0, totalInputTokens: 0, totalOutputTokens: 0 },
         monthlyBudgetUsd: state.scheduler_config?.monthlyBudgetUsd ?? 25,
         aiUsageLogs: (state.ai_usage_logs || []).slice(0, 100),
@@ -348,5 +343,5 @@ export const onRequest = async (context: {
     }
   }
 
-  return jsonResponse({ error: `Unknown API route: ${route}` }, 404);
+  return jsonResponse(request, env, { error: `Unknown API route: ${route}` }, 404);
 };

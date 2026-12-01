@@ -12,6 +12,18 @@ export interface GoogleUser {
   email: string;
   name: string;
   picture?: string;
+  role?: 'student' | 'teacher' | 'admin';
+}
+
+export interface AuthMeResponse {
+  authenticated: boolean;
+  user?: {
+    userId: string;
+    email: string;
+    name: string;
+    role: 'student' | 'teacher' | 'admin';
+    avatarUrl?: string;
+  };
 }
 
 export interface CloudSyncPayload {
@@ -36,10 +48,35 @@ export async function verifyGoogleCredential(credential: string): Promise<{
 }> {
   const res = await fetch('/api/auth/google', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ credential }),
   });
   return res.json();
+}
+
+export async function getAuthMe(): Promise<AuthMeResponse> {
+  try {
+    const res = await fetch('/api/auth/me', {
+      method: 'GET',
+      credentials: 'same-origin',
+    });
+    if (!res.ok) return { authenticated: false };
+    return res.json();
+  } catch {
+    return { authenticated: false };
+  }
+}
+
+export async function logoutSession(): Promise<void> {
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
+  } catch {
+    // ignore network errors on logout
+  }
 }
 
 export async function getCloudStatus(): Promise<CloudStatusResponse> {

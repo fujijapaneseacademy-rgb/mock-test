@@ -3,7 +3,10 @@ build/
 dist/
 coverage/
 cache/
+.wrangler/
 .DS_Store
 *.log
 .env*
 !.env.example
+.dev.vars
+!.dev.vars.example

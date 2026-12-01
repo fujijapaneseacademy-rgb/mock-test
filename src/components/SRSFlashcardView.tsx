@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { SRSCard, SRSGrade, JLPTLevel } from '../types';
 import { calculateSM2, getDueCards } from '../utils/srsEngine';
 import { playJapaneseAudio, stopJapaneseAudio, playPitchContour } from '../utils/audioSpeech';
+import { sanitizeRubyHtml } from '../utils/sanitizeRuby';
 import {
   Volume2,
   VolumeX,
@@ -409,7 +410,9 @@ export const SRSFlashcardView: React.FC<SRSFlashcardViewProps> = ({
               <div
                 className="text-base sm:text-lg text-stone-900 dark:text-white leading-relaxed font-sans"
                 dangerouslySetInnerHTML={{
-                  __html: showFurigana ? currentCard.exampleFurigana : currentCard.exampleJp,
+                  __html: sanitizeRubyHtml(
+                    showFurigana ? currentCard.exampleFurigana : currentCard.exampleJp
+                  ),
                 }}
               />
               <div className="text-xs sm:text-sm text-stone-600 dark:text-stone-300">

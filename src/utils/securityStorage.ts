@@ -5,6 +5,49 @@ const PROFILE_KEY = 'fuji_encrypted_profile';
 const SRS_CARDS_KEY = 'fuji_encrypted_srs_cards';
 const EXAM_RESULTS_KEY = 'fuji_encrypted_exam_results';
 
+const pendingStorageWrites = new Map<string, { value: string; timer: ReturnType<typeof setTimeout> }>();
+
+export function flushPendingStorageWrites(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  for (const [key, entry] of pendingStorageWrites.entries()) {
+    clearTimeout(entry.timer);
+    try {
+      window.localStorage.setItem(key, entry.value);
+    } catch (e) {
+      console.error('Storage flush error:', e);
+    }
+  }
+  pendingStorageWrites.clear();
+}
+
+export function debouncedStorageSet(key: string, value: string, delayMs = 250): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  const existing = pendingStorageWrites.get(key);
+  if (existing) {
+    clearTimeout(existing.timer);
+  }
+  const timer = setTimeout(() => {
+    pendingStorageWrites.delete(key);
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (e) {
+      console.error('Debounced storage save error:', e);
+    }
+  }, delayMs);
+  pendingStorageWrites.set(key, { value, timer });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushPendingStorageWrites);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingStorageWrites();
+      }
+    });
+  }
+}
+
 /**
  * Lightweight client-side cipher for state confidentiality and tamper detection
  */
@@ -46,47 +89,31 @@ function secureDecrypt<T>(encryptedString: string, fallback: T): T {
 }
 
 /**
- * Default student profile with 14-Day Free Trial initiated
+ * Default student profile with 14-Day Free Trial initiated (all progress starts at zero)
  */
 export function getDefaultProfile(): StudentProfile {
   const now = new Date();
-  const formatOffsetDate = (daysAgo: number) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() - daysAgo);
-    return d.toISOString().split('T')[0];
-  };
-  const todayStr = formatOffsetDate(0);
-
-  const initialHistory = [
-    { date: todayStr, reviewsCount: 14, mockExamsCompleted: 1, xpGained: 180, minutesStudied: 22 },
-    { date: formatOffsetDate(1), reviewsCount: 32, mockExamsCompleted: 1, xpGained: 265, minutesStudied: 42 },
-    { date: formatOffsetDate(2), reviewsCount: 22, mockExamsCompleted: 0, xpGained: 140, minutesStudied: 28 },
-    { date: formatOffsetDate(3), reviewsCount: 28, mockExamsCompleted: 1, xpGained: 230, minutesStudied: 36 },
-    { date: formatOffsetDate(4), reviewsCount: 15, mockExamsCompleted: 0, xpGained: 95, minutesStudied: 18 },
-    { date: formatOffsetDate(5), reviewsCount: 24, mockExamsCompleted: 0, xpGained: 155, minutesStudied: 31 },
-    { date: formatOffsetDate(6), reviewsCount: 18, mockExamsCompleted: 0, xpGained: 115, minutesStudied: 24 },
-  ];
 
   return {
     id: `STU_${Date.now()}`,
-    name: 'Fuji Scholar',
-    email: 'scholar@fujiacademy.jp',
+    name: 'Student',
+    email: '',
     targetLevel: 'N5',
-    currentStreak: 7,
-    longestStreak: 7,
-    lastStudyDate: todayStr,
-    totalXp: 1180,
-    cardsReviewedToday: 14,
+    currentStreak: 0,
+    longestStreak: 0,
+    lastStudyDate: '',
+    totalXp: 0,
+    cardsReviewedToday: 0,
     todayReviewsTarget: 20,
     dailyGoalType: 'cards',
     dailyCardsTarget: 20,
     dailyMinutesTarget: 30,
-    minutesStudiedToday: 22,
+    minutesStudiedToday: 0,
     trialStartDate: now.toISOString(),
     trialDurationDays: 14,
     isSubscribed: false,
     customCashfreeLink: '',
-    studyHistory: initialHistory,
+    studyHistory: [],
   };
 }
 
@@ -133,7 +160,7 @@ export function getTrialStatus(profile: StudentProfile): {
 export function saveProfile(profile: StudentProfile): void {
   try {
     const encrypted = secureEncrypt(profile);
-    localStorage.setItem(PROFILE_KEY, encrypted);
+    debouncedStorageSet(PROFILE_KEY, encrypted);
   } catch (e) {
     console.error('Storage save error:', e);
   }
@@ -144,20 +171,11 @@ export function loadProfile(): StudentProfile {
     const raw = localStorage.getItem(PROFILE_KEY);
     const defaultProf = getDefaultProfile();
     if (!raw) {
-      saveProfile(defaultProf);
+      localStorage.setItem(PROFILE_KEY, secureEncrypt(defaultProf));
       return defaultProf;
     }
     const loaded = secureDecrypt<StudentProfile>(raw, defaultProf);
     const loadedHistory = Array.isArray(loaded.studyHistory) ? loaded.studyHistory : [];
-    const mergedHistory =
-      loadedHistory.length <= 1
-        ? [
-            ...loadedHistory,
-            ...defaultProf.studyHistory.filter(
-              (defItem) => !loadedHistory.some((h) => h.date === defItem.date)
-            ),
-          ]
-        : loadedHistory;
 
     return {
       ...defaultProf,
@@ -165,8 +183,8 @@ export function loadProfile(): StudentProfile {
       dailyGoalType: loaded.dailyGoalType || 'cards',
       dailyCardsTarget: loaded.dailyCardsTarget || 20,
       dailyMinutesTarget: loaded.dailyMinutesTarget || 30,
-      minutesStudiedToday: loaded.minutesStudiedToday !== undefined ? loaded.minutesStudiedToday : 22,
-      studyHistory: mergedHistory,
+      minutesStudiedToday: loaded.minutesStudiedToday !== undefined ? loaded.minutesStudiedToday : 0,
+      studyHistory: loadedHistory,
     };
   } catch {
     return getDefaultProfile();
@@ -176,7 +194,7 @@ export function loadProfile(): StudentProfile {
 export function saveSRSCards(cards: SRSCard[]): void {
   try {
     const encrypted = secureEncrypt(cards);
-    localStorage.setItem(SRS_CARDS_KEY, encrypted);
+    debouncedStorageSet(SRS_CARDS_KEY, encrypted);
   } catch (e) {
     console.error('SRS Cards save error:', e);
   }
@@ -195,7 +213,7 @@ export function loadSRSCards(): SRSCard[] | null {
 export function saveExamResults(results: ExamResult[]): void {
   try {
     const encrypted = secureEncrypt(results);
-    localStorage.setItem(EXAM_RESULTS_KEY, encrypted);
+    debouncedStorageSet(EXAM_RESULTS_KEY, encrypted);
   } catch (e) {
     console.error('Exam results save error:', e);
   }

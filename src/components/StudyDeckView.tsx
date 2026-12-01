@@ -4,6 +4,7 @@ import { kanjiStudyList } from '../data/studyMaterialsData';
 import { jlptReadinessGuides } from '../data/jlptReadinessData';
 import { initialSRSCards } from '../data/srsCardsData';
 import { playJapaneseAudio, stopJapaneseAudio, playPitchContour } from '../utils/audioSpeech';
+import { sanitizeRubyHtml } from '../utils/sanitizeRuby';
 import { GrammarReferenceView } from './GrammarReferenceView';
 import { KanjiTraceView } from './KanjiTraceView';
 import { KanjiStrokeAnimator } from './KanjiStrokeAnimator';
@@ -519,7 +520,9 @@ export const StudyDeckView: React.FC<StudyDeckViewProps> = ({
                       <div
                         className="text-sm text-stone-900 font-sans leading-relaxed"
                         dangerouslySetInnerHTML={{
-                          __html: showFurigana ? card.exampleFurigana : card.exampleJp,
+                          __html: sanitizeRubyHtml(
+                            showFurigana ? card.exampleFurigana : card.exampleJp
+                          ),
                         }}
                       />
                       <div className="text-stone-600 leading-relaxed">

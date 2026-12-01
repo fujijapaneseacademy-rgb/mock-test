@@ -1,0 +1,11 @@
+# Cloudflare Pages / Wrangler local development secrets (.dev.vars)
+# Copy this file to .dev.vars and fill in your local secrets. Never commit .dev.vars.
+
+GEMINI_API_KEY=""
+GOOGLE_TTS_API_KEY=""
+CASHFREE_APP_ID=""
+CASHFREE_SECRET_KEY=""
+CASHFREE_ENV="sandbox"
+TURNSTILE_SECRET_KEY=""
+SESSION_SECRET=""
+GOOGLE_CLIENT_ID=""

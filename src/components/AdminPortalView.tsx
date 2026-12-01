@@ -63,27 +63,6 @@ interface CRMLead {
 
 const CRM_STORAGE_KEY = 'fuji_admissions_crm_leads';
 
-const DEFAULT_CRM_LEADS: CRMLead[] = [
-  {
-    id: 'LEAD-101',
-    name: 'Rohan Kulkarni',
-    whatsapp: '919845012345',
-    cityState: 'Bengaluru, Karnataka',
-    course: 'JLPT N5 Fast-Track',
-    stage: 'DEMO_BOOKED',
-    createdAt: '2026-11-22',
-  },
-  {
-    id: 'LEAD-102',
-    name: 'Ananya Menon',
-    whatsapp: '971501234567',
-    cityState: 'Dubai, UAE',
-    course: 'JLPT N3 IT Career Bridge',
-    stage: 'COUNSELLING',
-    createdAt: '2026-11-24',
-  },
-];
-
 type RecycleBinItem =
   | { uid: string; kind: 'question'; label: string; deletedAt: string; data: QuestionBankItem }
   | { uid: string; kind: 'batch'; label: string; deletedAt: string; data: Batch }
@@ -161,10 +140,10 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           if (Array.isArray(parsed)) return parsed;
         }
       } catch {
-        // fallback to default
+        // fallback to empty
       }
     }
-    return DEFAULT_CRM_LEADS;
+    return [];
   });
   const [showAddLeadForm, setShowAddLeadForm] = useState(false);
   const [newLeadName, setNewLeadName] = useState('');
@@ -205,10 +184,15 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   };
 
   const handleExportCRMCSV = () => {
+    const sanitizeCsvCell = (val: unknown): string => {
+      const str = String(val ?? '');
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const headers = ['ID', 'Name', 'WhatsApp', 'City/State', 'Course', 'Stage', 'Created At'];
     const rows = crmLeads.map((l) =>
       [l.id, l.name, l.whatsapp, l.cityState, l.course, l.stage, l.createdAt]
-        .map((val) => `"${String(val).replace(/"/g, '""')}"`)
+        .map(sanitizeCsvCell)
         .join(',')
     );
     const csv = [headers.join(','), ...rows].join('\n');

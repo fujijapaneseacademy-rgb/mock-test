@@ -27,6 +27,7 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
   const [customLink, setCustomLink] = useState<string>(profile.customCashfreeLink || '');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [paymentSuccess, setPaymentSuccess] = useState<boolean>(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const [orderSummary, setOrderSummary] = useState<any>(null);
 
   if (!isOpen) return null;
@@ -71,6 +72,7 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
 
   const handleSimulatePayment = async () => {
     setIsProcessing(true);
+    setPaymentError(null);
 
     try {
       // 1. Create order on server
@@ -86,37 +88,49 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
       });
 
       const orderData = await orderRes.json();
+      if (!orderRes.ok || !orderData?.orderId) {
+        throw new Error(orderData?.error || 'Failed to initialize payment order.');
+      }
       setOrderSummary(orderData);
 
-      // 2. Simulate 1.5s secure gateway communication
-      setTimeout(async () => {
-        const verifyRes = await fetch('/api/cashfree/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            orderId: orderData.orderId,
-            paymentStatus: 'SUCCESS',
-          }),
-        });
+      // 2. Verify order status with server
+      const verifyRes = await fetch('/api/cashfree/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: orderData.orderId,
+          paymentStatus: 'SUCCESS',
+        }),
+      });
 
-        await verifyRes.json();
-        setIsProcessing(false);
-        setPaymentSuccess(true);
-        onUpdateSubscription(selectedPlan, customLink);
-      }, 1500);
-    } catch (err) {
-      console.error('Payment processing error:', err);
+      const verifyData = await verifyRes.json();
+      if (!verifyRes.ok || (!verifyData?.verified && verifyData?.status !== 'PAID' && !verifyData?.success)) {
+        throw new Error(verifyData?.error || 'Payment verification failed. Please contact support if charged.');
+      }
+
       setIsProcessing(false);
-      // Fallback local update
       setPaymentSuccess(true);
       onUpdateSubscription(selectedPlan, customLink);
+    } catch (err: any) {
+      console.error('Payment processing error:', err);
+      setIsProcessing(false);
+      setPaymentError(err?.message || 'Payment could not be verified. Your subscription was not activated.');
     }
   };
 
   const handleCustomLinkRedirect = () => {
-    if (!customLink.trim()) return;
-    onUpdateSubscription(selectedPlan, customLink);
-    window.open(customLink, '_blank', 'noopener,noreferrer');
+    const trimmed = customLink.trim();
+    if (!trimmed) return;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:') {
+        setPaymentError('Custom payment link must use HTTPS.');
+        return;
+      }
+      window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+    } catch {
+      setPaymentError('Please enter a valid HTTPS payment link.');
+    }
   };
 
   return (
@@ -149,6 +163,13 @@ export const CashfreeModal: React.FC<CashfreeModalProps> = ({
 
         {/* Modal Body */}
         <div className="p-6 overflow-y-auto space-y-6">
+          {/* Error Banner */}
+          {paymentError && (
+            <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 font-medium">
+              {paymentError}
+            </div>
+          )}
+
           {/* Trial Status Box */}
           <div className="p-4 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-between text-xs">
             <div>
