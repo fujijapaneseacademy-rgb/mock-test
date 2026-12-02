@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Fuji Japanese Academy",
   "short_name": "Fuji Academy",
-  "description": "Master Japanese and pass the JLPT with spaced repetition vocabulary retention, authentic mock exams, audio flashcards, and progress tracking.",
+  "description": "Master Japanese and pass the JLPT (N5-N1) and NAT-TEST (5Q-1Q) with spaced repetition vocabulary retention, authentic mock exams, audio flashcards, and progress tracking.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,6 +10,18 @@
   "theme_color": "#1e1b4b",
   "background_color": "#FAF9F6",
   "icons": [
+    {
+      "src": "/fuji-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/fuji-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/icon.svg",
       "sizes": "192x192 512x512",

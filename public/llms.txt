@@ -1,0 +1,16 @@
+# Fuji Japanese Academy
+
+> Online Japanese language exam simulator and practice hub for JLPT (N5, N4, N3, N2, N1) and NAT-TEST (5Q, 4Q, 3Q, 2Q, 1Q).
+
+Fuji Japanese Academy helps learners prepare for Japanese proficiency exams with authentic timed mock tests, structured question papers, section-wise exam pattern breakdowns, AI-powered question explanations, kanji stroke-order practice, and spaced-repetition (SRS) vocabulary flashcards.
+
+## Key Pages
+- [Exam Simulator (Home)](https://app.fujijapaneseacademy.com/): Interactive JLPT & NAT-TEST mock test simulator, flashcards, kanji drills, and AI study tools.
+- [JLPT Mock Tests (N5–N1)](https://app.fujijapaneseacademy.com/jlpt-mock-test/): Timed full-length and section-wise JLPT practice tests.
+- [JLPT & NAT-TEST Exam Pattern](https://app.fujijapaneseacademy.com/jlpt-exam-pattern/): Official section timings, scoring rules, and passing marks for N5–N1 and 5Q–1Q.
+- [NAT-TEST Practice Papers (5Q–1Q)](https://app.fujijapaneseacademy.com/nat-test-practice/): Practice papers and schedules for the bi-monthly Japanese NAT-TEST.
+- [JLPT Question Papers](https://app.fujijapaneseacademy.com/jlpt-question-papers/): Curated past-style question papers and downloadable study resources.
+- [Locations & Exam Centers](https://app.fujijapaneseacademy.com/locations/): Regional prep guides for India (Bengaluru, Delhi, Mumbai, Chennai, Hyderabad, Pune), Tokyo, Dubai, and Singapore.
+
+## Full Documentation
+- [Full AI Context (llms-full.txt)](https://app.fujijapaneseacademy.com/llms-full.txt)
