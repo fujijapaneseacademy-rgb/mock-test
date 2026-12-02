@@ -36,7 +36,16 @@ import {
   RotateCcw,
   Upload,
   Database,
+  Mail,
+  Send,
+  RefreshCw,
 } from 'lucide-react';
+import {
+  AdminUserRecord,
+  fetchAdminUsers,
+  SendRemindersSummary,
+  triggerAdminSendReminders,
+} from '../utils/cloudSync';
 
 const CRM_STAGES = [
   'NEW_LEAD',
@@ -91,7 +100,51 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
   allExamsList,
   onCreateExam,
 }) => {
-  const [activeTab, setActiveTab] = useState<'bank' | 'generator' | 'builder' | 'batches' | 'crm' | 'logs' | 'recovery'>('bank');
+  const [activeTab, setActiveTab] = useState<'bank' | 'generator' | 'builder' | 'batches' | 'crm' | 'logs' | 'recovery' | 'reminders'>('bank');
+
+  // Registered Users & Email Reminders State
+  const [registeredUsers, setRegisteredUsers] = useState<AdminUserRecord[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const [sendingReminders, setSendingReminders] = useState(false);
+  const [remindersSummary, setRemindersSummary] = useState<SendRemindersSummary | null>(null);
+
+  const loadRegisteredUsers = async () => {
+    setLoadingUsers(true);
+    setUsersError(null);
+    const res = await fetchAdminUsers();
+    setLoadingUsers(false);
+    if (res.error) {
+      setUsersError(res.error);
+    } else {
+      setRegisteredUsers(res.users || []);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'reminders') {
+      void loadRegisteredUsers();
+    }
+  }, [activeTab]);
+
+  const handleSendDueReminders = async () => {
+    setSendingReminders(true);
+    setRemindersSummary(null);
+    const res = await triggerAdminSendReminders();
+    setSendingReminders(false);
+    setRemindersSummary(res);
+    onAddAuditLog({
+      id: `log-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      actor: 'Super Admin',
+      role: 'admin',
+      action: 'Study Reminders Dispatched',
+      details: res.error
+        ? `Reminder dispatch error: ${res.error}`
+        : `Eligible: ${res.totalEligible ?? 0}, Sent: ${res.sentCount ?? 0}, Skipped: ${res.skippedCount ?? 0}, Failed: ${res.failedCount ?? 0}`,
+      status: res.error ? 'error' : 'success',
+    });
+  };
 
   // Recycle Bin for Data Retrieval & Recovery
   const [recycleBin, setRecycleBin] = useState<RecycleBinItem[]>(() => {
@@ -796,6 +849,18 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
           >
             <Database className="w-3.5 h-3.5" />
             <span>Data Vault & Recovery ({recycleBin.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('reminders')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer whitespace-nowrap ${
+              activeTab === 'reminders'
+                ? 'bg-indigo-900 text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
+            }`}
+          >
+            <Mail className="w-3.5 h-3.5" />
+            <span>Users & Email Reminders</span>
           </button>
         </div>
       </div>
@@ -1893,6 +1958,131 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: REGISTERED USERS & EMAIL REMINDERS */}
+      {activeTab === 'reminders' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-100 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-stone-900 flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-indigo-700" />
+                  <span>Registered Users & Email Reminders</span>
+                </h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Signed-in learners stored in Cloudflare D1 with study reminder opt-in status and target JLPT exam dates.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => void loadRegisteredUsers()}
+                  disabled={loadingUsers}
+                  className="px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  onClick={() => void handleSendDueReminders()}
+                  disabled={sendingReminders}
+                  className="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{sendingReminders ? 'Sending...' : 'Send Due Study Reminders'}</span>
+                </button>
+              </div>
+            </div>
+
+            {remindersSummary && (
+              <div
+                className={`p-3 rounded-xl border text-xs ${
+                  remindersSummary.error
+                    ? 'bg-red-50 border-red-200 text-red-800'
+                    : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+                }`}
+              >
+                {remindersSummary.error ? (
+                  <span>Error: {remindersSummary.error}</span>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-bold">Reminder Run ({remindersSummary.sentDate}):</span>
+                    <span>Eligible: {remindersSummary.totalEligible ?? 0}</span>
+                    <span className="text-emerald-700 font-semibold">Sent: {remindersSummary.sentCount ?? 0}</span>
+                    <span>Skipped: {remindersSummary.skippedCount ?? 0}</span>
+                    <span className="text-red-700">Failed: {remindersSummary.failedCount ?? 0}</span>
+                    {!remindersSummary.providerConfigured && (
+                      <span className="text-amber-800 font-semibold">
+                        (Set RESEND_API_KEY or EMAIL_SEND binding to deliver live emails)
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {usersError && (
+              <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs">
+                {usersError}
+              </div>
+            )}
+
+            {loadingUsers ? (
+              <div className="py-8 text-center text-xs text-stone-500">
+                Loading registered users from Cloudflare D1...
+              </div>
+            ) : registeredUsers.length === 0 ? (
+              <div className="py-8 text-center text-xs text-stone-500 border border-dashed border-stone-200 rounded-xl">
+                No signed-in users found in D1 yet. Users appear here after signing in with Google One Tap.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-stone-200 text-stone-500 uppercase text-[10px] tracking-wider">
+                      <th className="py-2.5 px-3">Learner</th>
+                      <th className="py-2.5 px-3">Email</th>
+                      <th className="py-2.5 px-3">Role</th>
+                      <th className="py-2.5 px-3">Target</th>
+                      <th className="py-2.5 px-3">Reminders</th>
+                      <th className="py-2.5 px-3">Exam Date</th>
+                      <th className="py-2.5 px-3">Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {registeredUsers.map((u) => (
+                      <tr key={u.id} className="hover:bg-stone-50">
+                        <td className="py-2.5 px-3 font-semibold text-stone-900">{u.name}</td>
+                        <td className="py-2.5 px-3 text-stone-700 font-mono">{u.email}</td>
+                        <td className="py-2.5 px-3">
+                          <span className="px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-semibold uppercase text-[10px]">
+                            {u.role}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 font-bold text-indigo-900">{u.targetLevel}</td>
+                        <td className="py-2.5 px-3">
+                          {u.reminderOptIn ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[10px]">
+                              Opted In ({u.reminderTime})
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-stone-100 text-stone-500 font-semibold text-[10px]">
+                              Off
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-stone-600">{u.examDate || '—'}</td>
+                        <td className="py-2.5 px-3 font-mono text-stone-500">
+                          {u.createdAt ? u.createdAt.slice(0, 10) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

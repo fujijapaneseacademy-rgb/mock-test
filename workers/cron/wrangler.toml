@@ -1,0 +1,11 @@
+name = "fuji-academy-cron"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["0 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fuji-academy-db"
+database_id = "a7a55edc-635c-4c44-b3e3-27689daa9738"

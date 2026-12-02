@@ -191,6 +191,9 @@ export interface StudentProfile {
   googleSub?: string;
   authProvider?: 'google' | 'guest';
   targetLevel: JLPTLevel;
+  examDate?: string;
+  reminderOptIn?: boolean;
+  reminderTime?: string;
   currentStreak: number;
   longestStreak: number;
   lastStudyDate: string; // YYYY-MM-DD

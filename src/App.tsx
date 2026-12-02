@@ -235,6 +235,10 @@ export default function App() {
           avatarUrl: verifiedUser.avatarUrl || prev.avatarUrl,
           googleSub: verifiedUser.userId,
           authProvider: 'google',
+          targetLevel: verifiedUser.targetLevel || prev.targetLevel,
+          examDate: verifiedUser.examDate ?? prev.examDate,
+          reminderOptIn: verifiedUser.reminderOptIn ?? prev.reminderOptIn ?? false,
+          reminderTime: verifiedUser.reminderTime || prev.reminderTime || '09:00',
         }));
         if (verifiedRole === 'admin') setCurrentTab('admin-portal');
         else if (verifiedRole === 'teacher') setCurrentTab('teacher-portal');
@@ -258,6 +262,10 @@ export default function App() {
       avatarUrl: user.picture,
       googleSub: user.sub,
       authProvider: 'google',
+      targetLevel: user.targetLevel || profile.targetLevel,
+      examDate: user.examDate ?? profile.examDate,
+      reminderOptIn: user.reminderOptIn ?? profile.reminderOptIn ?? false,
+      reminderTime: user.reminderTime || profile.reminderTime || '09:00',
     };
     setProfile(updatedProfile);
 
@@ -276,6 +284,9 @@ export default function App() {
           avatarUrl: user.picture || data.profile.avatarUrl,
           googleSub: user.sub,
           authProvider: 'google',
+          examDate: user.examDate ?? data.profile.examDate,
+          reminderOptIn: user.reminderOptIn ?? data.profile.reminderOptIn ?? false,
+          reminderTime: user.reminderTime || data.profile.reminderTime || '09:00',
         });
       }
       if (Array.isArray(data.cards) && data.cards.length > 0) setCards(data.cards);

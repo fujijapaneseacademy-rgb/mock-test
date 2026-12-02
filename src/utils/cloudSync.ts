@@ -13,6 +13,10 @@ export interface GoogleUser {
   name: string;
   picture?: string;
   role?: 'student' | 'teacher' | 'admin';
+  targetLevel?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+  examDate?: string | null;
+  reminderOptIn?: boolean;
+  reminderTime?: string;
 }
 
 export interface AuthMeResponse {
@@ -23,6 +27,10 @@ export interface AuthMeResponse {
     name: string;
     role: 'student' | 'teacher' | 'admin';
     avatarUrl?: string;
+    targetLevel?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+    examDate?: string | null;
+    reminderOptIn?: boolean;
+    reminderTime?: string;
   };
 }
 
@@ -119,5 +127,92 @@ export async function saveToCloudflare(
     return res.json();
   } catch (err: any) {
     return { synced: false, configured: false, error: err?.message || 'Network error' };
+  }
+}
+
+export interface UserPreferencesPayload {
+  targetLevel?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+  examDate?: string | null;
+  reminderOptIn?: boolean;
+  reminderTime?: string;
+}
+
+export async function saveUserPreferences(prefs: UserPreferencesPayload): Promise<{
+  success: boolean;
+  preferences?: {
+    targetLevel: string;
+    examDate: string | null;
+    reminderOptIn: boolean;
+    reminderTime: string;
+  };
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/user/preferences', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(prefs),
+    });
+    return res.json();
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Network error' };
+  }
+}
+
+export interface AdminUserRecord {
+  id: string;
+  email: string;
+  name: string;
+  role: 'student' | 'teacher' | 'admin';
+  targetLevel: string;
+  reminderOptIn: boolean;
+  reminderTime: string;
+  examDate: string | null;
+  unsubscribedAt: string | null;
+  createdAt: string;
+}
+
+export async function fetchAdminUsers(): Promise<{
+  configured: boolean;
+  users: AdminUserRecord[];
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/admin/users', {
+      method: 'GET',
+      credentials: 'same-origin',
+    });
+    if (!res.ok) {
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      return { configured: false, users: [], error: errData.error || `HTTP ${res.status}` };
+    }
+    return res.json();
+  } catch (err: any) {
+    return { configured: false, users: [], error: err?.message || 'Network error' };
+  }
+}
+
+export interface SendRemindersSummary {
+  success?: boolean;
+  sentDate?: string;
+  providerConfigured?: boolean;
+  totalEligible?: number;
+  sentCount?: number;
+  skippedCount?: number;
+  failedCount?: number;
+  error?: string;
+}
+
+export async function triggerAdminSendReminders(): Promise<SendRemindersSummary> {
+  try {
+    const res = await fetch('/api/admin/send-reminders', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return res.json();
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Network error' };
   }
 }

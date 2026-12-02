@@ -1,4 +1,4 @@
-import { UserRole } from './db';
+import { getUserById, UserRole } from './db';
 import { Env, jsonResponse } from './security';
 
 export const SESSION_COOKIE_NAME = 'fuji_session';
@@ -176,14 +176,19 @@ export async function handleAuthMe(request: Request, env: Env): Promise<Response
   if (!session) {
     return jsonResponse(request, env, { authenticated: false }, 200);
   }
+  const dbUser = await getUserById(env.DB, session.userId).catch(() => null);
   return jsonResponse(request, env, {
     authenticated: true,
     user: {
       userId: session.userId,
-      email: session.email,
-      name: session.name,
-      role: session.role,
-      avatarUrl: session.avatarUrl,
+      email: dbUser?.email || session.email,
+      name: dbUser?.name || session.name,
+      role: dbUser?.role || session.role,
+      avatarUrl: dbUser?.avatarUrl || session.avatarUrl,
+      targetLevel: dbUser?.targetLevel || 'N5',
+      examDate: dbUser?.examDate || null,
+      reminderOptIn: dbUser?.reminderOptIn ?? false,
+      reminderTime: dbUser?.reminderTime || '09:00',
     },
   });
 }

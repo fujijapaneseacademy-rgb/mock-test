@@ -36,6 +36,11 @@ export interface Env {
   CASHFREE_SECRET_KEY?: string;
   CASHFREE_ENV?: string;
   RESEARCH_CRON_SECRET?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  EMAIL_SEND?: {
+    send: (message: unknown) => Promise<void>;
+  };
   ENVIRONMENT?: string;
   NODE_ENV?: string;
   CF_PAGES?: string;
