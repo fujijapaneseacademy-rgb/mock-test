@@ -60,18 +60,6 @@ let ttsUnavailable = false;
 let activeAudioElement: HTMLAudioElement | null = null;
 let activePlaybackToken = 0;
 
-// Pre-probe /api/health so user-gesture speechSynthesis runs synchronously when server TTS is disabled
-if (typeof window !== 'undefined') {
-  fetch('/api/health')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((data: { ttsConfigured?: boolean } | null) => {
-      if (data && data.ttsConfigured === false) {
-        ttsUnavailable = true;
-      }
-    })
-    .catch(() => {});
-}
-
 // Shared singleton AudioContext to prevent resource leaks & handle Safari webkitAudioContext
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -177,22 +165,25 @@ function playWithSpeechSynthesis(text: string, speed: number): Promise<boolean> 
         }
         utterance.onend = () => finish(true);
         utterance.onerror = () => finish(false);
+        if (speech.paused) {
+          speech.resume();
+        }
         speech.speak(utterance);
       } catch {
         finish(false);
       }
     };
 
-    if (speech.speaking || speech.pending) {
+    if (speech.speaking) {
       speech.cancel();
-      setTimeout(startSpeak, 50);
+      setTimeout(startSpeak, 30);
     } else {
       startSpeak();
     }
   });
 }
 
-function playBlobUrl(url: string, token: number): Promise<boolean> {
+function playBlobUrl(url: string, token: number, speed: number = 1.0): Promise<boolean> {
   return new Promise((resolve) => {
     if (token !== activePlaybackToken) {
       resolve(false);
@@ -200,6 +191,7 @@ function playBlobUrl(url: string, token: number): Promise<boolean> {
     }
 
     const audio = new Audio(url);
+    audio.playbackRate = Math.min(2.0, Math.max(0.5, speed));
     activeAudioElement = audio;
 
     audio.onended = () => {
@@ -249,7 +241,7 @@ export async function playJapaneseAudio(
   if (token !== activePlaybackToken) return false;
 
   if (blobUrl) {
-    const ok = await playBlobUrl(blobUrl, token);
+    const ok = await playBlobUrl(blobUrl, token, speed);
     if (ok) return true;
   }
 

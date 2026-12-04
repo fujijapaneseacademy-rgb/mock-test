@@ -659,21 +659,8 @@ export const onRequest = async (context: {
     });
   }
 
-  // Google Cloud Text-to-Speech Chirp 3 HD REST API
+  // Japanese Text-to-Speech: Google Cloud Chirp 3 HD (with zero-key MP3 fallback when GOOGLE_TTS_API_KEY is unset)
   if (route === '/tts' && request.method === 'POST') {
-    const apiKey = env.GOOGLE_TTS_API_KEY?.trim();
-    if (!apiKey) {
-      return jsonResponse(
-        request,
-        env,
-        {
-          fallback: true,
-          error: 'GOOGLE_TTS_API_KEY is not configured on the server.',
-        },
-        503
-      );
-    }
-
     const parsedBody = await readJsonBodyWithLimit<{
       text?: string;
       speed?: number;
@@ -691,49 +678,78 @@ export const onRequest = async (context: {
     const voiceName = TTS_VOICE_MAP[speaker] || TTS_VOICE_MAP.narrator;
     const clampedSpeed = Math.min(2.0, Math.max(0.5, Number(speed) || 1.0));
     const cleanText = text.trim();
+    const apiKey = env.GOOGLE_TTS_API_KEY?.trim();
 
-    try {
-      const ttsResponse = await fetch(
-        `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            input: { text: cleanText },
-            voice: {
-              languageCode: 'ja-JP',
-              name: voiceName,
-            },
-            audioConfig: {
-              audioEncoding: 'MP3',
-              speakingRate: clampedSpeed,
-            },
-          }),
-          signal: AbortSignal.timeout(15_000),
+    if (apiKey) {
+      try {
+        const ttsResponse = await fetch(
+          `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              input: { text: cleanText },
+              voice: {
+                languageCode: 'ja-JP',
+                name: voiceName,
+              },
+              audioConfig: {
+                audioEncoding: 'MP3',
+                speakingRate: clampedSpeed,
+              },
+            }),
+            signal: AbortSignal.timeout(15_000),
+          }
+        );
+
+        if (ttsResponse.ok) {
+          const data = (await ttsResponse.json()) as { audioContent?: string };
+          if (data.audioContent) {
+            const audioBytes = decodeBase64ToBytes(data.audioContent);
+            return new Response(audioBytes, {
+              status: 200,
+              headers: {
+                'Content-Type': 'audio/mpeg',
+                'Cache-Control': 'public, max-age=86400',
+              },
+            });
+          }
         }
-      );
-
-      if (!ttsResponse.ok) {
-        return jsonResponse(request, env, { error: 'Google Cloud TTS synthesis failed.' }, 502);
+      } catch {
+        // Fall through to zero-key fallback below
       }
-
-      const data = (await ttsResponse.json()) as { audioContent?: string };
-      if (!data.audioContent) {
-        return jsonResponse(request, env, { error: 'No audioContent returned from Google Cloud TTS.' }, 502);
-      }
-
-      const audioBytes = decodeBase64ToBytes(data.audioContent);
-      return new Response(audioBytes, {
-        status: 200,
-        headers: {
-          'Content-Type': 'audio/mpeg',
-          'Cache-Control': 'public, max-age=86400',
-          ...buildCorsHeaders(request, env),
-        },
-      });
-    } catch {
-      return jsonResponse(request, env, { error: 'Internal TTS error.' }, 502);
     }
+
+    // Zero-key native Japanese MP3 fallback (up to 200 chars per request)
+    try {
+      const clipped = cleanText.slice(0, 200);
+      const fallbackUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=ja&client=tw-ob&q=${encodeURIComponent(clipped)}`;
+      const fallbackRes = await fetch(fallbackUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (fallbackRes.ok) {
+        const audioBuffer = await fallbackRes.arrayBuffer();
+        if (audioBuffer.byteLength > 0) {
+          return new Response(audioBuffer, {
+            status: 200,
+            headers: {
+              'Content-Type': 'audio/mpeg',
+              'Cache-Control': 'public, max-age=86400',
+            },
+          });
+        }
+      }
+    } catch {
+      // Fall through to 503
+    }
+
+    return jsonResponse(
+      request,
+      env,
+      { fallback: true, error: 'TTS service temporarily unavailable.' },
+      503
+    );
   }
 
   // Cashfree payment endpoints
