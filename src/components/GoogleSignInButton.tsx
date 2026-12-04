@@ -238,8 +238,11 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
         <div ref={buttonContainerRef} className="min-h-[32px] flex items-center" />
       )}
       {errorMsg && (
-        <span className="text-[10px] text-red-600 font-medium" title={errorMsg}>
-          Auth error
+        <span
+          className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md font-medium max-w-[180px] truncate"
+          title={errorMsg}
+        >
+          {errorMsg}
         </span>
       )}
     </div>

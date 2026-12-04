@@ -9,6 +9,8 @@ import {
   KanaEntry,
 } from '../data/kanaWritingData';
 import { playJapaneseAudio, JLPTSpeaker } from '../utils/audioSpeech';
+import { KanjiTraceView } from './KanjiTraceView';
+import { KanjiStrokeAnimator } from './KanjiStrokeAnimator';
 import {
   Volume2,
   Play,
@@ -165,7 +167,9 @@ const TraceBox: React.FC<TraceBoxProps> = ({ guideChar, guideOpacity, label, cle
         {/* Guide Character */}
         {guideOpacity > 0 && (
           <div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-8xl sm:text-9xl text-stone-900"
+            className={`pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-stone-900 whitespace-nowrap leading-none ${
+              guideChar.length > 1 ? 'text-6xl sm:text-7xl' : 'text-8xl sm:text-9xl'
+            }`}
             style={{ opacity: guideOpacity }}
             lang="ja"
           >
@@ -189,7 +193,8 @@ const TraceBox: React.FC<TraceBoxProps> = ({ guideChar, guideOpacity, label, cle
 };
 
 export const KanaWritingStudio: React.FC = () => {
-  const [script, setScript] = useState<KanaScript>('hiragana');
+  const [script, setScript] = useState<KanaScript | 'kanji'>('hiragana');
+  const [kanjiSubMode, setKanjiSubMode] = useState<'trace' | 'animation'>('trace');
   const [category, setCategory] = useState<KanaCategory>('basic');
   const [studioMode, setStudioMode] = useState<'write' | 'tricky' | 'mora-ime'>('write');
   const [voice, setVoice] = useState<JLPTSpeaker>('female');
@@ -209,8 +214,16 @@ export const KanaWritingStudio: React.FC = () => {
   const fullList = script === 'hiragana' ? HIRAGANA_104 : KATAKANA_104;
   const filteredList = useMemo(() => fullList.filter((k) => k.category === category), [fullList, category]);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [yoonPartIndex, setYoonPartIndex] = useState(0);
 
   const current: KanaEntry = filteredList[selectedIndex] || filteredList[0];
+  const charParts = useMemo(() => Array.from(current?.char || ''), [current?.char]);
+  const activeGuideChar = charParts[yoonPartIndex] || charParts[0] || '';
+  const activeGuideHex = useMemo(() => {
+    if (!activeGuideChar) return current?.kanjivgHex || '';
+    const cp = activeGuideChar.codePointAt(0);
+    return cp ? cp.toString(16).padStart(5, '0') : current?.kanjivgHex || '';
+  }, [activeGuideChar, current?.kanjivgHex]);
 
   // KanjiVG SVG stroke path loader (loads from /kanjivg/{hex}.svg if synced locally)
   const [svgPaths, setSvgPaths] = useState<string[]>([]);
@@ -388,12 +401,16 @@ export const KanaWritingStudio: React.FC = () => {
   }, [script, category]);
 
   useEffect(() => {
+    setYoonPartIndex(0);
+  }, [current?.char]);
+
+  useEffect(() => {
     let cancelled = false;
     setSvgPaths([]);
     setActiveStrokeIdx(-1);
-    if (!current) return;
+    if (!activeGuideHex) return;
 
-    fetch(`/kanjivg/${current.kanjivgHex}.svg`)
+    fetch(`/kanjivg/${activeGuideHex}.svg`)
       .then((res) => (res.ok ? res.text() : ''))
       .then((svgText) => {
         if (cancelled || !svgText) return;
@@ -409,7 +426,7 @@ export const KanaWritingStudio: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [current?.kanjivgHex]);
+  }, [activeGuideHex]);
 
   const handlePlayStrokeAnimation = async () => {
     if (isAnimating || svgPaths.length === 0) return;
@@ -469,17 +486,17 @@ export const KanaWritingStudio: React.FC = () => {
               Marugoto Native Audio + 3-Box KanjiVG Writing Studio
             </span>
             <h1 className="text-xl sm:text-2xl font-bold text-stone-900 mt-2">
-              Hiragana & Katakana Writing Studio ({totalDone} / 104)
+              Hiragana, Katakana &amp; Kanji Writing Studio ({totalDone} / 104 Kana)
             </h1>
             <p className="text-xs sm:text-sm text-stone-500 mt-1">
-              Practice all 104 characters with animated stroke order, 3-box progressive tracing, Marugoto-style native audio vocabulary, and printable A4 worksheets.
+              Practice all 104 Hiragana &amp; Katakana characters plus JLPT N5–N1 Kanji with animated stroke order, progressive tracing, native audio vocabulary, and printable A4 worksheets.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Script Toggle */}
+            {/* Script Toggle: Hiragana, Katakana & Kanji */}
             <div className="flex bg-stone-100 p-1 rounded-xl border border-stone-200">
-              {(['hiragana', 'katakana'] as KanaScript[]).map((sc) => (
+              {(['hiragana', 'katakana', 'kanji'] as const).map((sc) => (
                 <button
                   key={sc}
                   onClick={() => setScript(sc)}
@@ -487,7 +504,11 @@ export const KanaWritingStudio: React.FC = () => {
                     script === sc ? 'bg-[#1B2A4A] text-white' : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  {sc === 'hiragana' ? 'ひらがな Hiragana' : 'カタカナ Katakana'}
+                  {sc === 'hiragana'
+                    ? 'ひらがな Hiragana'
+                    : sc === 'katakana'
+                    ? 'カタカナ Katakana'
+                    : '漢字 Kanji'}
                 </button>
               ))}
             </div>
@@ -512,6 +533,33 @@ export const KanaWritingStudio: React.FC = () => {
         </div>
 
         {/* Mode Switcher */}
+        {script === 'kanji' ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setKanjiSubMode('trace')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  kanjiSubMode === 'trace' ? 'bg-[#1B2A4A] text-white' : 'text-stone-600 hover:bg-stone-100'
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" />
+                <span>Kanji Guided Tracing Dojo</span>
+              </button>
+              <button
+                onClick={() => setKanjiSubMode('animation')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  kanjiSubMode === 'animation' ? 'bg-[#1B2A4A] text-white' : 'text-stone-600 hover:bg-stone-100'
+                }`}
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>Kanji Stroke Order Animator</span>
+              </button>
+            </div>
+            <span className="text-xs text-stone-500 font-medium">
+              JLPT N5–N1 Kanji Stroke Order &amp; Canvas Practice
+            </span>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4">
           <div className="flex items-center gap-1.5 overflow-x-auto">
             {[
@@ -557,10 +605,26 @@ export const KanaWritingStudio: React.FC = () => {
             </div>
           )}
         </div>
+        )}
       </div>
 
+      {/* KANJI WRITING MODE */}
+      {script === 'kanji' && (
+        kanjiSubMode === 'trace' ? (
+          <KanjiTraceView
+            initialLevel="N5"
+            onViewAnimation={() => setKanjiSubMode('animation')}
+          />
+        ) : (
+          <KanjiStrokeAnimator
+            initialLevel="N5"
+            onSelectKanjiForTrace={() => setKanjiSubMode('trace')}
+          />
+        )
+      )}
+
       {/* MODE 1: BIG SIDE-BY-SIDE WRITING STUDIO + EXAMPLES + 3-BOX PRACTICE */}
-      {studioMode === 'write' && current && (
+      {script !== 'kanji' && studioMode === 'write' && current && (
         <div className="space-y-5">
           {/* Top Row: Big Character Card + Example Words (Matching Reference Layout) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -621,6 +685,33 @@ export const KanaWritingStudio: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {charParts.length > 1 && (
+                  <div className="inline-flex items-center rounded-xl border border-stone-200 bg-stone-50 p-1 text-xs font-bold">
+                    <span className="px-2 text-[11px] text-stone-500">Part:</span>
+                    {charParts.map((part, pIdx) => (
+                      <button
+                        key={`${part}-${pIdx}`}
+                        type="button"
+                        onClick={() => {
+                          setYoonPartIndex(pIdx);
+                          setConfirmedStrokes([]);
+                          setExpectedStrokeIdx(0);
+                          setMotionHintStrokeIdx(-1);
+                          setWritingFeedback(null);
+                          redrawBigCanvas([]);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                          yoonPartIndex === pIdx
+                            ? 'bg-indigo-900 text-white'
+                            : 'text-stone-700 hover:bg-stone-200'
+                        }`}
+                        lang="ja"
+                      >
+                        {part}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button
                   onClick={handlePlayStrokeAnimation}
                   disabled={isAnimating || svgPaths.length === 0}
@@ -662,7 +753,7 @@ export const KanaWritingStudio: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
               {/* Left Big Box: Numbered Stroke Order & Motion Guide */}
-              <div className="w-full max-w-[380px] mx-auto aspect-square bg-[#FAF9F6] rounded-2xl border-2 border-stone-200 relative flex items-center justify-center overflow-hidden">
+              <div className="w-full max-w-[480px] mx-auto aspect-square bg-[#FAF9F6] rounded-2xl border-2 border-stone-200 relative flex items-center justify-center overflow-hidden">
                 {svgPaths.length > 0 ? (
                   <svg viewBox="0 0 109 109" className="w-full h-full p-2">
                     {/* Cross & Diagonal Guidelines */}
@@ -716,12 +807,12 @@ export const KanaWritingStudio: React.FC = () => {
                     })}
                   </svg>
                 ) : (
-                  <span className="text-9xl font-serif text-stone-900" lang="ja">{current.char}</span>
+                  <span className="text-9xl font-serif text-stone-900 whitespace-nowrap" lang="ja">{activeGuideChar}</span>
                 )}
               </div>
 
               {/* Right Big Box: Interactive Guided Writing Canvas */}
-              <div className="w-full max-w-[380px] mx-auto aspect-square bg-white rounded-2xl border-2 border-stone-300 relative overflow-hidden select-none shadow-inner">
+              <div className="w-full max-w-[480px] mx-auto aspect-square bg-white rounded-2xl border-2 border-stone-300 relative overflow-hidden select-none shadow-inner">
                 {/* Cross & Diagonal Guidelines */}
                 <svg viewBox="0 0 109 109" className="pointer-events-none absolute inset-0 w-full h-full">
                   <line x1="54.5" y1="0" x2="54.5" y2="109" stroke="#e7e5e4" strokeDasharray="3,3" strokeWidth="0.8" />
@@ -730,13 +821,13 @@ export const KanaWritingStudio: React.FC = () => {
                   <line x1="109" y1="0" x2="0" y2="109" stroke="#f0efed" strokeDasharray="3,3" strokeWidth="0.6" />
                 </svg>
 
-                {/* Faint Ghost Character */}
+                {/* Faint Ghost Character (matches activeGuideChar on the left 1:1) */}
                 <div
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-[13rem] sm:text-[15rem] text-stone-900 leading-none"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-[13rem] sm:text-[15rem] text-stone-900 leading-none whitespace-nowrap"
                   style={{ opacity: 0.14 }}
                   lang="ja"
                 >
-                  {current.char}
+                  {activeGuideChar}
                 </div>
 
                 {/* Wrong-Stroke Auto-Motion Correction Overlay */}
@@ -914,7 +1005,7 @@ export const KanaWritingStudio: React.FC = () => {
       )}
 
       {/* MODE 2: TRICKY LOOKALIKE PAIRS DRILL */}
-      {studioMode === 'tricky' && (() => {
+      {script !== 'kanji' && studioMode === 'tricky' && (() => {
         const item = TRICKY_KANA_PAIRS[trickyIdx % TRICKY_KANA_PAIRS.length];
         return (
           <div className="bg-white rounded-2xl border border-stone-200/80 p-6 max-w-xl mx-auto space-y-5 text-center">
@@ -967,7 +1058,7 @@ export const KanaWritingStudio: React.FC = () => {
       })()}
 
       {/* MODE 3: MORA RHYTHM VISUALIZER & BUILT-IN ROMAJI-TO-KANA IME */}
-      {studioMode === 'mora-ime' && (
+      {script !== 'kanji' && studioMode === 'mora-ime' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
             <h3 className="text-sm font-bold text-stone-900 flex items-center gap-1.5">
