@@ -81,12 +81,13 @@ function convertRomajiToHiragana(input: string): string {
 
 interface TraceBoxProps {
   guideChar: string;
+  guideSvgPaths?: string[];
   guideOpacity: number;
   label: string;
   clearSignal: number;
 }
 
-const TraceBox: React.FC<TraceBoxProps> = ({ guideChar, guideOpacity, label, clearSignal }) => {
+const TraceBox: React.FC<TraceBoxProps> = ({ guideChar, guideSvgPaths, guideOpacity, label, clearSignal }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const [strokeCount, setStrokeCount] = useState(0);
@@ -164,17 +165,37 @@ const TraceBox: React.FC<TraceBoxProps> = ({ guideChar, guideOpacity, label, cle
           <div className="absolute left-1/2 top-0 bottom-0 border-l border-dashed border-stone-200" />
           <div className="absolute top-1/2 left-0 right-0 border-t border-dashed border-stone-200" />
         </div>
-        {/* Guide Character */}
+        {/* Guide Character (KanjiVG SVG when available so guide matches 100%, else font fallback) */}
         {guideOpacity > 0 && (
-          <div
-            className={`pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-stone-900 whitespace-nowrap leading-none ${
-              guideChar.length > 1 ? 'text-6xl sm:text-7xl' : 'text-8xl sm:text-9xl'
-            }`}
-            style={{ opacity: guideOpacity }}
-            lang="ja"
-          >
-            {guideChar}
-          </div>
+          guideSvgPaths && guideSvgPaths.length > 0 ? (
+            <svg
+              viewBox="0 0 109 109"
+              className="pointer-events-none absolute inset-0 w-full h-full p-2"
+              style={{ opacity: guideOpacity }}
+            >
+              {guideSvgPaths.map((d, i) => (
+                <path
+                  key={i}
+                  d={d}
+                  fill="none"
+                  stroke="#1c1917"
+                  strokeWidth="4.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ))}
+            </svg>
+          ) : (
+            <div
+              className={`pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-stone-900 whitespace-nowrap leading-none ${
+                guideChar.length > 1 ? 'text-6xl sm:text-7xl' : 'text-8xl sm:text-9xl'
+              }`}
+              style={{ opacity: guideOpacity }}
+              lang="ja"
+            >
+              {guideChar}
+            </div>
+          )
         )}
         <canvas
           ref={canvasRef}
@@ -251,9 +272,9 @@ export const KanaWritingStudio: React.FC = () => {
         const len = p.getTotalLength();
         const start = p.getPointAtLength(0);
         const end = p.getPointAtLength(len);
-        return { d, startX: start.x, startY: start.y, endX: end.x, endY: end.y };
+        return { d, pathLen: len, startX: start.x, startY: start.y, endX: end.x, endY: end.y };
       } catch {
-        return { d, startX: 54.5, startY: 54.5, endX: 54.5, endY: 54.5 };
+        return { d, pathLen: 40, startX: 54.5, startY: 54.5, endX: 54.5, endY: 54.5 };
       }
     });
   }, [svgPaths]);
@@ -348,19 +369,32 @@ export const KanaWritingStudio: React.FC = () => {
     const uEnd = { x: pts[pts.length - 1].x * scale, y: pts[pts.length - 1].y * scale };
     const exp = strokeEndpoints[expectedStrokeIdx];
 
+    let userPathLen = 0;
+    for (let i = 1; i < pts.length; i++) {
+      userPathLen += Math.hypot((pts[i].x - pts[i - 1].x) * scale, (pts[i].y - pts[i - 1].y) * scale);
+    }
+
     const startDist = Math.hypot(uStart.x - exp.startX, uStart.y - exp.startY);
+    const endDist = Math.hypot(uEnd.x - exp.endX, uEnd.y - exp.endY);
     const uVec = { x: uEnd.x - uStart.x, y: uEnd.y - uStart.y };
     const eVec = { x: exp.endX - exp.startX, y: exp.endY - exp.startY };
     const uMag = Math.hypot(uVec.x, uVec.y) || 1;
     const eMag = Math.hypot(eVec.x, eVec.y) || 1;
     const cosSim = (uVec.x * eVec.x + uVec.y * eVec.y) / (uMag * eMag);
+    const minExpectedLen = Math.max(12, exp.pathLen * 0.45);
+    const directionOk = eMag <= 18 || cosSim >= 0.35;
 
-    if (startDist > 34 || cosSim < -0.2) {
+    if (startDist > 22 || endDist > 26 || userPathLen < minExpectedLen || !directionOk) {
       // Wrong stroke! Undo and show animated motion of the right stroke
       redrawBigCanvas(confirmedStrokes);
       setWritingFeedback({
         type: 'error',
-        text: `Stroke ${expectedStrokeIdx + 1} starts at ①${expectedStrokeIdx > 0 ? ` (circle ${expectedStrokeIdx + 1})` : ''} — watch the motion!`,
+        text:
+          startDist > 22
+            ? `Stroke ${expectedStrokeIdx + 1} must start near circle ${expectedStrokeIdx + 1} — watch the motion!`
+            : userPathLen < minExpectedLen || endDist > 26
+            ? `Complete Stroke ${expectedStrokeIdx + 1} along the full path to its end — watch the motion!`
+            : `Wrong stroke direction for Stroke ${expectedStrokeIdx + 1} — follow the red guide!`,
       });
       setMotionHintStrokeIdx(expectedStrokeIdx);
       setActiveStrokeIdx(expectedStrokeIdx);
@@ -821,14 +855,34 @@ export const KanaWritingStudio: React.FC = () => {
                   <line x1="109" y1="0" x2="0" y2="109" stroke="#f0efed" strokeDasharray="3,3" strokeWidth="0.6" />
                 </svg>
 
-                {/* Faint Ghost Character (matches activeGuideChar on the left 1:1) */}
-                <div
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-[13rem] sm:text-[15rem] text-stone-900 leading-none whitespace-nowrap"
-                  style={{ opacity: 0.14 }}
-                  lang="ja"
-                >
-                  {activeGuideChar}
-                </div>
+                {/* Faint Ghost Character (uses exact KanjiVG SVG paths so left & right match 100%) */}
+                {svgPaths.length > 0 ? (
+                  <svg
+                    viewBox="0 0 109 109"
+                    className="pointer-events-none absolute inset-0 w-full h-full p-2"
+                    style={{ opacity: 0.16 }}
+                  >
+                    {svgPaths.map((d, idx) => (
+                      <path
+                        key={idx}
+                        d={d}
+                        fill="none"
+                        stroke="#1c1917"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ))}
+                  </svg>
+                ) : (
+                  <div
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center font-serif text-[13rem] sm:text-[15rem] text-stone-900 leading-none whitespace-nowrap"
+                    style={{ opacity: 0.14 }}
+                    lang="ja"
+                  >
+                    {activeGuideChar}
+                  </div>
+                )}
 
                 {/* Wrong-Stroke Auto-Motion Correction Overlay */}
                 {motionHintStrokeIdx >= 0 && strokeEndpoints[motionHintStrokeIdx] && (
@@ -926,9 +980,27 @@ export const KanaWritingStudio: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-                <TraceBox guideChar={wordChars[0] || current.char} guideOpacity={0.26} label="1 · Guide" clearSignal={clearSignal} />
-                <TraceBox guideChar={wordChars[1] || current.char} guideOpacity={0.12} label="2 · Light" clearSignal={clearSignal} />
-                <TraceBox guideChar={wordChars[2] || current.char} guideOpacity={wordWritingMode ? 0.12 : 0} label={wordWritingMode ? '3 · Word' : '3 · Memory'} clearSignal={clearSignal} />
+                <TraceBox
+                  guideChar={wordChars[0] || activeGuideChar}
+                  guideSvgPaths={wordWritingMode ? undefined : svgPaths}
+                  guideOpacity={0.26}
+                  label="1 · Guide"
+                  clearSignal={clearSignal}
+                />
+                <TraceBox
+                  guideChar={wordChars[1] || activeGuideChar}
+                  guideSvgPaths={wordWritingMode ? undefined : svgPaths}
+                  guideOpacity={0.12}
+                  label="2 · Light"
+                  clearSignal={clearSignal}
+                />
+                <TraceBox
+                  guideChar={wordChars[2] || activeGuideChar}
+                  guideSvgPaths={wordWritingMode ? undefined : svgPaths}
+                  guideOpacity={wordWritingMode ? 0.12 : 0}
+                  label={wordWritingMode ? '3 · Word' : '3 · Memory'}
+                  clearSignal={clearSignal}
+                />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">

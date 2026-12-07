@@ -242,10 +242,12 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const width = canvas.width;
-    const height = canvas.height;
+    const dpr = window.devicePixelRatio || 1;
+    const width = canvas.width / dpr;
+    const height = canvas.height / dpr;
 
-    // Clear
+    // Reset transform to exact DPR scale and clear full CSS bounds
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
     // 1. Draw Japanese Calligraphy Grid (米字格 Quadrant Guidelines)
@@ -333,12 +335,8 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
     const resizeObserver = new ResizeObserver(() => {
       const rect = canvas.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.scale(dpr, dpr);
-      }
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
       redrawCanvas();
     });
 
@@ -404,8 +402,19 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
       return;
     }
 
-    // Tolerance threshold (generous for learners: ~28% canvas radius)
-    const tolerance = 28;
+    // Compute actual drawn path length in 0..100 coordinates
+    let userPathLen = 0;
+    for (let i = 1; i < userPoints.length; i++) {
+      userPathLen += Math.hypot(
+        userPoints[i].x - userPoints[i - 1].x,
+        userPoints[i].y - userPoints[i - 1].y
+      );
+    }
+
+    // Strict tolerance thresholds (~20% start, ~26% end, and >=50% expected stroke length)
+    const startTolerance = 20;
+    const endTolerance = 26;
+    const minPathLen = Math.max(10, expMag * 0.5);
 
     // Check if user accidentally drew a future stroke out of order
     let outOfOrderIndex = -1;
@@ -414,7 +423,7 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
       const other = activeKanji.strokes[i];
       const otherStartDist = Math.hypot(userStart.x - other.startPoint.x, userStart.y - other.startPoint.y);
       const otherEndDist = Math.hypot(userEnd.x - other.endPoint.x, userEnd.y - other.endPoint.y);
-      if (otherStartDist < 16 && otherEndDist < 20) {
+      if (otherStartDist < 18 && otherEndDist < 22) {
         outOfOrderIndex = i;
         break;
       }
@@ -434,11 +443,13 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
       return;
     }
 
-    // Match with expected stroke
-    const isStartAccurate = startDist <= tolerance;
-    const isEndAccurate = endDist <= tolerance + 8;
+    // Match with expected stroke (must start near start, end near end, and cover sufficient length/direction)
+    const isStartAccurate = startDist <= startTolerance;
+    const isEndAccurate = endDist <= endTolerance;
+    const isLengthAdequate = userPathLen >= minPathLen;
+    const isDirectionValid = expMag <= 12 || cosineSim >= 0.35;
 
-    if (isStartAccurate && (isEndAccurate || cosineSim > 0.6)) {
+    if (isStartAccurate && isEndAccurate && isLengthAdequate && isDirectionValid) {
       // Stroke is correct!
       const nextIndex = currentStrokeIndex + 1;
       setCompletedStrokes((prev) => [...prev, userPoints]);
@@ -762,7 +773,7 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
             </div>
 
             {/* THE CANVAS DOJO WRAPPER */}
-            <div className="relative w-full aspect-square max-w-[420px] mx-auto bg-[#FFFDF9] rounded-2xl border-2 border-stone-300/80 shadow-inner overflow-hidden select-none touch-none">
+            <div className="relative w-full aspect-square max-w-[480px] mx-auto bg-[#FFFDF9] rounded-2xl border-2 border-stone-300/80 shadow-inner overflow-hidden select-none touch-none">
               {/* Underlying SVG Guide Layer (Ghost strokes & numbers) */}
               <svg
                 className="absolute inset-0 w-full h-full pointer-events-none"
