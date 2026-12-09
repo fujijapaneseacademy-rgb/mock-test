@@ -719,33 +719,6 @@ export const KanaWritingStudio: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {charParts.length > 1 && (
-                  <div className="inline-flex items-center rounded-xl border border-stone-200 bg-stone-50 p-1 text-xs font-bold">
-                    <span className="px-2 text-[11px] text-stone-500">Part:</span>
-                    {charParts.map((part, pIdx) => (
-                      <button
-                        key={`${part}-${pIdx}`}
-                        type="button"
-                        onClick={() => {
-                          setYoonPartIndex(pIdx);
-                          setConfirmedStrokes([]);
-                          setExpectedStrokeIdx(0);
-                          setMotionHintStrokeIdx(-1);
-                          setWritingFeedback(null);
-                          redrawBigCanvas([]);
-                        }}
-                        className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
-                          yoonPartIndex === pIdx
-                            ? 'bg-indigo-900 text-white'
-                            : 'text-stone-700 hover:bg-stone-200'
-                        }`}
-                        lang="ja"
-                      >
-                        {part}
-                      </button>
-                    ))}
-                  </div>
-                )}
                 <button
                   onClick={handlePlayStrokeAnimation}
                   disabled={isAnimating || svgPaths.length === 0}
@@ -782,6 +755,47 @@ export const KanaWritingStudio: React.FC = () => {
                 <span className="font-mono text-[11px]">
                   {expectedStrokeIdx}/{strokeEndpoints.length || current.strokeCount}
                 </span>
+              </div>
+            )}
+
+            {/* Prominent Multi-Part Yōon Selector Banner (clearly visible above both boxes) */}
+            {charParts.length > 1 && (
+              <div className="bg-indigo-50/90 border border-indigo-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                    Multi-Part Character ({current.char}) — Select Character Part to Practice
+                  </div>
+                  <p className="text-xs text-indigo-950/80 mt-0.5">
+                    Practice each part separately so the stroke guide and tracing canvas match 1:1.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {charParts.map((part, pIdx) => (
+                    <button
+                      key={`${part}-${pIdx}`}
+                      type="button"
+                      onClick={() => {
+                        setYoonPartIndex(pIdx);
+                        setConfirmedStrokes([]);
+                        setExpectedStrokeIdx(0);
+                        setMotionHintStrokeIdx(-1);
+                        setWritingFeedback(null);
+                        redrawBigCanvas([]);
+                      }}
+                      className={`px-4 py-2 rounded-xl text-sm sm:text-base font-bold border transition-all cursor-pointer flex items-center gap-2 ${
+                        yoonPartIndex === pIdx
+                          ? 'bg-indigo-950 text-white border-indigo-950 shadow-sm'
+                          : 'bg-white text-stone-800 border-stone-300 hover:bg-indigo-100'
+                      }`}
+                      lang="ja"
+                    >
+                      <span className="text-[11px] uppercase tracking-wider opacity-80">
+                        Part {pIdx + 1}:
+                      </span>
+                      <span className="text-lg font-serif">{part}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 

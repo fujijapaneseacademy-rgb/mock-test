@@ -411,19 +411,51 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
       );
     }
 
-    // Strict tolerance thresholds (~20% start, ~26% end, and >=50% expected stroke length)
-    const startTolerance = 20;
-    const endTolerance = 26;
-    const minPathLen = Math.max(10, expMag * 0.5);
+    // Balanced tolerance thresholds (supports short dots/sweeps like 案/唆/富 as well as long strokes)
+    const startTolerance = 24;
+    const endTolerance = 28;
+    const minPathLen = expMag < 14 ? Math.max(3, expMag * 0.35) : Math.max(8, expMag * 0.45);
 
-    // Check if user accidentally drew a future stroke out of order
+    const isStartAccurate = startDist <= startTolerance;
+    const isEndAccurate = endDist <= endTolerance;
+    const isLengthAdequate = userPathLen >= minPathLen;
+    const isDirectionValid = expMag <= 14 || cosineSim >= 0.25;
+
+    // Evaluate current expected stroke FIRST so nearby future strokes never hijack a valid stroke
+    if (isStartAccurate && isEndAccurate && isLengthAdequate && isDirectionValid) {
+      const nextIndex = currentStrokeIndex + 1;
+      setCompletedStrokes((prev) => [...prev, userPoints]);
+      setCurrentStrokeIndex(nextIndex);
+
+      if (nextIndex >= activeKanji.strokes.length) {
+        setIsCompleted(true);
+        playSound('complete');
+        setFeedback({
+          text: `🎉 Excellent! Kanji 「${activeKanji.kanji}」 completed with authentic stroke order!`,
+          type: 'success',
+          timestamp: Date.now(),
+        });
+        playJapaneseAudio(activeKanji.kanji, 0.85);
+      } else {
+        playSound('correct');
+        const nextStroke = activeKanji.strokes[nextIndex];
+        setFeedback({
+          text: `✓ Stroke ${currentStrokeIndex + 1} correct! Next: Stroke ${nextIndex + 1} (${nextStroke.name})`,
+          type: 'success',
+          timestamp: Date.now(),
+        });
+      }
+      return;
+    }
+
+    // Only check out-of-order if the current stroke did NOT match
     let outOfOrderIndex = -1;
     for (let i = 0; i < activeKanji.strokes.length; i++) {
       if (i === currentStrokeIndex) continue;
       const other = activeKanji.strokes[i];
       const otherStartDist = Math.hypot(userStart.x - other.startPoint.x, userStart.y - other.startPoint.y);
       const otherEndDist = Math.hypot(userEnd.x - other.endPoint.x, userEnd.y - other.endPoint.y);
-      if (otherStartDist < 18 && otherEndDist < 22) {
+      if (otherStartDist < 16 && otherEndDist < 20) {
         outOfOrderIndex = i;
         break;
       }
@@ -443,49 +475,19 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
       return;
     }
 
-    // Match with expected stroke (must start near start, end near end, and cover sufficient length/direction)
-    const isStartAccurate = startDist <= startTolerance;
-    const isEndAccurate = endDist <= endTolerance;
-    const isLengthAdequate = userPathLen >= minPathLen;
-    const isDirectionValid = expMag <= 12 || cosineSim >= 0.35;
-
-    if (isStartAccurate && isEndAccurate && isLengthAdequate && isDirectionValid) {
-      // Stroke is correct!
-      const nextIndex = currentStrokeIndex + 1;
-      setCompletedStrokes((prev) => [...prev, userPoints]);
-      setCurrentStrokeIndex(nextIndex);
-
-      if (nextIndex >= activeKanji.strokes.length) {
-        // Kanji completed!
-        setIsCompleted(true);
-        playSound('complete');
-        setFeedback({
-          text: `🎉 Excellent! Kanji 「${activeKanji.kanji}」 completed with authentic stroke order!`,
-          type: 'success',
-          timestamp: Date.now(),
-        });
-        // Auto-play pronunciation
-        playJapaneseAudio(activeKanji.kanji, 0.85);
-      } else {
-        playSound('correct');
-        const nextStroke = activeKanji.strokes[nextIndex];
-        setFeedback({
-          text: `✓ Stroke ${currentStrokeIndex + 1} correct! Next: Stroke ${nextIndex + 1} (${nextStroke.name})`,
-          type: 'success',
-          timestamp: Date.now(),
-        });
-      }
-    } else {
-      // Inaccurate stroke
-      playSound('wrong');
-      setStrokeMistakesCount((c) => c + 1);
-      setFeedback({
-        text: `Try again! Watch Stroke #${currentStrokeIndex + 1} in motion: ${expectedStroke.directionHint}`,
-        type: 'warning',
-        timestamp: Date.now(),
-      });
-      triggerWrongStrokeMotion(currentStrokeIndex);
-    }
+    // Inaccurate stroke feedback
+    playSound('wrong');
+    setStrokeMistakesCount((c) => c + 1);
+    setFeedback({
+      text: !isStartAccurate
+        ? `Start Stroke #${currentStrokeIndex + 1} near the pulsing red circle (${expectedStroke.directionHint}).`
+        : !isLengthAdequate || !isEndAccurate
+        ? `Follow the full red dashed path to the end of Stroke #${currentStrokeIndex + 1}.`
+        : `Try again! Watch Stroke #${currentStrokeIndex + 1} in motion: ${expectedStroke.directionHint}`,
+      type: 'warning',
+      timestamp: Date.now(),
+    });
+    triggerWrongStrokeMotion(currentStrokeIndex);
   };
 
   // Pointer drawing handlers
@@ -824,16 +826,15 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
                     if (!nextStroke) return null;
                     return (
                       <g>
-                        {/* Direction Arrow Vector */}
-                        <line
-                          x1={nextStroke.startPoint.x}
-                          y1={nextStroke.startPoint.y}
-                          x2={nextStroke.startPoint.x + (nextStroke.endPoint.x - nextStroke.startPoint.x) * 0.45}
-                          y2={nextStroke.startPoint.y + (nextStroke.endPoint.y - nextStroke.startPoint.y) * 0.45}
+                        {/* Actual Stroke Path Guide (follows curves & corners accurately instead of a straight diagonal line) */}
+                        <path
+                          d={nextStroke.svgPath}
+                          fill="none"
                           stroke="#ef4444"
-                          strokeWidth="2.5"
-                          strokeDasharray="2,2"
+                          strokeWidth="2.4"
+                          strokeDasharray="3,2.5"
                           strokeLinecap="round"
+                          strokeLinejoin="round"
                         />
                         {/* Beacon Pulsing Circle */}
                         <circle
@@ -901,7 +902,7 @@ export const KanjiTraceView: React.FC<KanjiTraceViewProps> = ({
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
-                onPointerLeave={handlePointerUp}
+                onPointerCancel={handlePointerUp}
                 className="relative z-10 w-full h-full cursor-crosshair touch-none"
               />
 
