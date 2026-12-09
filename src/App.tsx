@@ -239,6 +239,9 @@ export default function App() {
           examDate: verifiedUser.examDate ?? prev.examDate,
           reminderOptIn: verifiedUser.reminderOptIn ?? prev.reminderOptIn ?? false,
           reminderTime: verifiedUser.reminderTime || prev.reminderTime || '09:00',
+          isSubscribed: verifiedUser.isSubscribed ?? prev.isSubscribed,
+          subscriptionPlan: verifiedUser.subscriptionPlan ?? prev.subscriptionPlan,
+          subscriptionExpiryDate: verifiedUser.subscriptionExpiryDate ?? prev.subscriptionExpiryDate,
         }));
         if (verifiedRole === 'admin') setCurrentTab('admin-portal');
         else if (verifiedRole === 'teacher') setCurrentTab('teacher-portal');

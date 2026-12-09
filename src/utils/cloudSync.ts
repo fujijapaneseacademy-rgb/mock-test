@@ -31,6 +31,9 @@ export interface AuthMeResponse {
     examDate?: string | null;
     reminderOptIn?: boolean;
     reminderTime?: string;
+    isSubscribed?: boolean;
+    subscriptionPlan?: 'monthly' | 'annual' | 'lifetime';
+    subscriptionExpiryDate?: string;
   };
 }
 

@@ -177,6 +177,18 @@ export async function handleAuthMe(request: Request, env: Env): Promise<Response
     return jsonResponse(request, env, { authenticated: false }, 200);
   }
   const dbUser = await getUserById(env.DB, session.userId).catch(() => null);
+  let activeSub: { plan_id?: string; expires_at?: string | null } | null = null;
+  if (env.DB) {
+    activeSub = await env.DB.prepare(
+      `SELECT plan_id, expires_at FROM subscriptions
+       WHERE user_id = ? AND status = 'active'
+         AND (expires_at IS NULL OR expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+       ORDER BY created_at DESC LIMIT 1`
+    )
+      .bind(session.userId)
+      .first<{ plan_id?: string; expires_at?: string | null }>()
+      .catch(() => null);
+  }
   return jsonResponse(request, env, {
     authenticated: true,
     user: {
@@ -189,6 +201,9 @@ export async function handleAuthMe(request: Request, env: Env): Promise<Response
       examDate: dbUser?.examDate || null,
       reminderOptIn: dbUser?.reminderOptIn ?? false,
       reminderTime: dbUser?.reminderTime || '09:00',
+      isSubscribed: Boolean(activeSub),
+      subscriptionPlan: activeSub?.plan_id || undefined,
+      subscriptionExpiryDate: activeSub?.expires_at || undefined,
     },
   });
 }
