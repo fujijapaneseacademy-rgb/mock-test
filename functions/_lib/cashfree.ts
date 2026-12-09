@@ -191,6 +191,9 @@ export async function handleCashfreeCreateOrder(request: Request, env: Env): Pro
       ? customerPhone.trim()
       : '9876543210';
 
+  const origin = new URL(request.url).origin;
+  const appBaseUrl = (env.APP_URL?.trim() || origin).replace(/\/+$/, '');
+
   try {
     const cfRes = await fetch(`${cf.baseUrl}/orders`, {
       method: 'POST',
@@ -209,6 +212,10 @@ export async function handleCashfreeCreateOrder(request: Request, env: Env): Pro
           customer_email: auth.session.email,
           customer_name: auth.session.name,
           customer_phone: phone,
+        },
+        order_meta: {
+          return_url: `${appBaseUrl}/?order_id={order_id}`,
+          notify_url: `${appBaseUrl}/api/cashfree/webhook`,
         },
         order_note: `Fuji Japanese Academy - ${planId}`,
       }),
